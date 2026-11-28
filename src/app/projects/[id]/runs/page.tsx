@@ -6,6 +6,8 @@ import { cancelRunAction, runChecksAction, startRunAction } from "@/app/actions"
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit";
 import { RunProgress } from "./progress";
+import { DataTable } from "@/components/data-table";
+import { Button, Input, Checkbox } from "antd";
 
 const STATUS: Record<string, { kind: "good" | "warning" | "critical" | "neutral"; label: string }> = {
   queued: { kind: "neutral", label: "待機中" }, running: { kind: "warning", label: "実行中" }, done: { kind: "good", label: "完了" },
@@ -34,24 +36,23 @@ export default async function RunsPage({ params }: { params: Promise<{ id: strin
               <div className="label">エンジン</div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {ENGINES.map((e) => (
-                  <label key={e.id} className="flex items-start gap-2 rounded-lg border p-2.5 text-sm" style={{ borderColor: "var(--border)", opacity: e.configured() ? 1 : 0.5 }}>
-                    <input type="checkbox" name="engines" value={e.id} defaultChecked={e.configured()} disabled={!e.configured()} className="mt-1" />
+                  <Checkbox key={e.id} name="engines" value={e.id} defaultChecked={e.configured()} disabled={!e.configured()}>
                     <span>
-                      <b>{e.label}</b> <span className="faint text-xs">{e.configured() ? e.model() : "APIキー未設定"}</span>
-                      <span className="faint block text-xs">{e.capabilities.note}</span>
+                      <b>{e.label}</b> <span className="faint text-sm">{e.configured() ? e.model() : "APIキー未設定"}</span>
+                      <span className="faint block text-sm">{e.capabilities.note}</span>
                     </span>
-                  </label>
+                  </Checkbox>
                 ))}
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="label">1質問あたりの試行回数</label>
-                <input name="samples" type="number" min={1} max={10} defaultValue={3} className="input" />
+                <Input name="samples" aria-label="1質問あたりの試行回数" type="number" min={1} max={10} defaultValue={3} />
               </div>
               <div className="sm:col-span-2">
                 <label className="label">ラベル（任意）</label>
-                <input name="label" className="input" placeholder="例: 11月第3週 定点計測" />
+                <Input name="label" aria-label="ラベル（任意）" placeholder="例: 11月第3週 定点計測" />
               </div>
             </div>
             <p className="muted text-sm">
@@ -64,52 +65,38 @@ export default async function RunsPage({ params }: { params: Promise<{ id: strin
           <form action={runChecksAction} className="space-y-3">
             <input type="hidden" name="projectId" value={pid} />
             <label className="label">最大件数</label>
-            <input name="limit" type="number" defaultValue={60} min={1} max={200} className="input" />
+            <Input name="limit" aria-label="最大件数" type="number" defaultValue={60} min={1} max={200} />
             <SubmitButton disabled={!llmAvailable()} pending="チェック中…">チェックを実行</SubmitButton>
-            <p className="faint text-xs">チェック済み {checked.n}件。誤り・古い情報は「改善アクション」に誤情報の訂正として登録されます。</p>
+            <p className="faint text-sm">チェック済み {checked.n}件。誤り・古い情報は「改善アクション」に誤情報の訂正として登録されます。</p>
           </form>
         </Card>
       </div>
 
       <Card title="計測履歴">
-        <table className="tbl">
-          <thead><tr><th>ラベル</th><th>開始</th><th>エンジン</th><th>試行</th><th>進捗</th><th>状態</th><th /></tr></thead>
-          <tbody>
-            {runs.map((r) => (
-              <tr key={r.id}>
-                <td className="font-medium">{r.label}</td>
-                <td className="text-xs tabular-nums">{r.started_at}</td>
-                <td className="text-xs">{r.engines.map((e) => ENGINE_LABELS[e]).join(", ")}</td>
-                <td className="tabular-nums">{r.samples}</td>
-                <td className="min-w-[160px]">
-                  {r.status === "running" || r.status === "queued" ? <RunProgress runId={r.id} /> : <span className="text-xs tabular-nums">{r.done}/{r.total}{r.failed ? `（失敗 ${r.failed}）` : ""}</span>}
-                </td>
-                <td><StatusBadge kind={STATUS[r.status].kind}>{STATUS[r.status].label}</StatusBadge></td>
-                <td>
+        <DataTable columns={[
+          { key: "label", title: "ラベル" }, { key: "start", title: "開始" }, { key: "engines", title: "エンジン" },
+          { key: "samples", title: "試行" }, { key: "progress", title: "進捗", width: 180 }, { key: "status", title: "状態" }, { key: "actions", title: "操作" },
+        ]} rows={runs.map((r) => ({ key: r.id, cells: {
+          label: r.label, start: r.started_at, engines: r.engines.map((e) => ENGINE_LABELS[e]).join(", "), samples: r.samples,
+          progress: r.status === "running" || r.status === "queued" ? <RunProgress runId={r.id} /> : `${r.done}/${r.total}${r.failed ? `（失敗 ${r.failed}）` : ""}`,
+          status: <StatusBadge kind={STATUS[r.status].kind}>{STATUS[r.status].label}</StatusBadge>,
+          actions: <>
                   {(r.status === "running" || r.status === "queued") && (
                     <form action={cancelRunAction}>
                       <input type="hidden" name="projectId" value={pid} />
                       <input type="hidden" name="runId" value={r.id} />
-                      <button className="faint text-xs underline">中止</button>
+                      <Button htmlType="submit" danger>中止</Button>
                     </form>
                   )}
-                  {r.status === "done" && <a href={`/api/projects/${pid}/export?run=${r.id}`} className="faint text-xs underline">CSV</a>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  {r.status === "done" && <Button href={`/api/projects/${pid}/export?run=${r.id}`}>CSV</Button>}
+          </>,
+        } }))} />
       </Card>
 
       {errors.length > 0 && (
         <Card title="エラー" sub="APIキー・モデルID・レート制限を確認してください">
-          <table className="tbl">
-            <tbody>
-              {errors.map((e, i) => (
-                <tr key={i}><td className="text-xs">run {e.run_id}</td><td className="text-xs">{ENGINE_LABELS[e.engine as keyof typeof ENGINE_LABELS]}</td><td className="font-mono text-xs">{e.error.slice(0, 200)}</td><td className="text-xs">{e.n}件</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable columns={[{ key: "run", title: "計測ID" }, { key: "engine", title: "エンジン" }, { key: "error", title: "エラー", width: 480 }, { key: "count", title: "件数" }]}
+            rows={errors.map((e, i) => ({ key: i, cells: { run: e.run_id, engine: ENGINE_LABELS[e.engine as keyof typeof ENGINE_LABELS], error: <code className="break-all">{e.error.slice(0, 200)}</code>, count: e.n } }))} />
         </Card>
       )}
     </div>

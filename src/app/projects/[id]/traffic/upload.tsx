@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "antd";
 
 export function LogUpload({ projectId }: { projectId: number }) {
   const [msg, setMsg] = useState<string>("");
@@ -29,8 +30,8 @@ export function LogUpload({ projectId }: { projectId: number }) {
       }}
     >
       <input type="file" name="file" required className="input" />
-      <button className="btn" disabled={busy}>{busy ? "解析中…" : "ログを解析"}</button>
-      {msg && <p className="muted text-xs">{msg}</p>}
+      <Button htmlType="submit" type="primary" loading={busy} disabled={busy}>{busy ? "解析中…" : "ログを解析"}</Button>
+      {msg && <p role="status" className="muted text-sm">{msg}</p>}
     </form>
   );
 }

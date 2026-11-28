@@ -1,10 +1,12 @@
-import Link from "next/link";
+import { ActionEvidence } from "@/components/action-evidence";
+import { Button, Input, Tag, Card as AntCard } from "antd";
+import TextArea from "antd/es/input/TextArea";
 import { db, j } from "@/lib/db";
 import { doneRuns } from "@/lib/models";
 import { entityStats, loadDataset } from "@/lib/analysis/metrics";
 import { ACTION_CATEGORIES, ACTION_STATUS } from "@/lib/actions";
 import { addManualActionAction, regenerateActionsAction, updateActionStatusAction } from "@/app/actions";
-import { Card, PageHeader, pct, TabLinks } from "@/components/ui";
+import { Card, PageHeader, pct } from "@/components/ui";
 
 interface ActionRow {
   id: number; category: string; title: string; detail: string; priority: number; status: string; origin: string;
@@ -17,19 +19,15 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const sp = await searchParams;
   const pid = Number(id);
-  const status = sp.status ?? "open";
+  const status = sp.status && (sp.status === "open" || sp.status === "all" || Object.hasOwn(ACTION_STATUS, sp.status)) ? sp.status : "open";
+  const category = sp.category && Object.hasOwn(ACTION_CATEGORIES, sp.category) ? sp.category : "";
   const all = db().prepare("SELECT * FROM actions WHERE project_id = ? ORDER BY priority DESC, id DESC").all(pid) as ActionRow[];
   let rows = all.filter((a) => (status === "open" ? a.status === "todo" || a.status === "doing" : status === "all" ? true : a.status === status));
-  if (sp.category) rows = rows.filter((a) => a.category === sp.category);
+  if (category) rows = rows.filter((a) => a.category === category);
   const runs = doneRuns(pid);
   const base = `/projects/${pid}/actions`;
-  const qs = (o: Record<string, string | undefined>) => {
-    const u = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...sp, ...o })) if (v) u.set(k, v);
-    return `${base}?${u}`;
-  };
 
-  // 完了施策の効果: 完了前の直近計測 vs 最新計測
+  // 実施前後の観測値: 完了前の直近計測 vs 最新計測（因果効果ではない）
   const effect = (a: ActionRow) => {
     if (a.status !== "done" || !a.done_at || runs.length < 2) return null;
     const before = [...runs].reverse().find((r) => r.started_at <= a.done_at!);
@@ -38,77 +36,111 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
     const ev = j<{ promptId?: number }>(a.evidence, {});
     const ds = loadDataset(pid, [before.id, after.id]);
     const f = (runId: number) => (r: { run_id: number; prompt_id: number }) => r.run_id === runId && (!ev.promptId || r.prompt_id === ev.promptId);
-    const b = entityStats(ds, f(before.id)).find((s) => s.type === "own")?.rate ?? 0;
-    const af = entityStats(ds, f(after.id)).find((s) => s.type === "own")?.rate ?? 0;
-    return { b, af, scope: ev.promptId ? "対象質問" : "全体" };
+    const beforeOwn = entityStats(ds, f(before.id)).find((s) => s.type === "own");
+    const afterOwn = entityStats(ds, f(after.id)).find((s) => s.type === "own");
+    if (!beforeOwn?.n || !afterOwn?.n) return null;
+    return { b: beforeOwn.rate, af: afterOwn.rate, scope: ev.promptId ? "対象質問" : "全体" };
   };
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="改善アクション"
-        sub="計測・診断・ログから自動で打ち手を洗い出します。ステータスを管理し、完了後の可視性の変化で効果を確認します。"
+        sub="根拠を確認して改善を実施し、再計測で変化を確認します。実施前後の差には、他の施策やモデル更新の影響も含まれます。"
         right={
           <form action={regenerateActionsAction}>
             <input type="hidden" name="projectId" value={pid} />
-            <button className="btn-ghost">最新データから再検出</button>
+            <Button htmlType="submit" type="primary">最新データから再検出</Button>
           </form>
         }
       />
-      <div className="flex flex-wrap gap-4">
-        <TabLinks active={status} items={[{ key: "open", label: "対応待ち", href: qs({ status: "open" }) }, { key: "done", label: "完了", href: qs({ status: "done" }) }, { key: "dismissed", label: "対象外", href: qs({ status: "dismissed" }) }, { key: "all", label: "すべて", href: qs({ status: "all" }) }]} />
-        <TabLinks active={sp.category ?? ""} items={[{ key: "", label: "全カテゴリ", href: qs({ category: undefined }) }, ...Object.entries(ACTION_CATEGORIES).map(([k, v]) => ({ key: k, label: `${v} ${all.filter((a) => a.category === k && (a.status === "todo" || a.status === "doing")).length}`, href: qs({ category: k }) }))]} />
+      <Card>
+        <form action={base} method="get" className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto]">
+          <label className="min-w-0"><span className="label">対応状況</span>
+            <select name="status" defaultValue={status} className="input">
+              <option value="open">未完了（未着手・対応中）</option>
+              {Object.entries(ACTION_STATUS).map(([k, v]) => <option key={k} value={k}>{v}（{all.filter((a) => a.status === k).length}）</option>)}
+              <option value="all">すべて（{all.length}）</option>
+            </select>
+          </label>
+          <label className="min-w-0"><span className="label">改善カテゴリ</span>
+            <select name="category" defaultValue={category} className="input">
+              <option value="">全カテゴリ</option>
+              {Object.entries(ACTION_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <div className="flex flex-wrap items-center gap-3"><Button htmlType="submit" type="primary">条件を適用</Button>
+            {(category || status !== "all") && <Button href={`${base}?status=all`}>すべて表示</Button>}
+          </div>
+        </form>
+      </Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2"><Tag>{rows.length}件</Tag><span className="faint text-sm">全 {all.length}件 · 優先度が高い順</span></div>
+        <Button href="#manual-action">アクションを追加</Button>
       </div>
 
       <div className="space-y-3">
         {rows.map((a) => {
-          const ev = j<{ promptId?: number }>(a.evidence, {});
+          const ev = j<Record<string, unknown> & { promptId?: number; runId?: number; engine?: string }>(a.evidence, {});
           const eff = effect(a);
           return (
-            <div key={a.id} className="card !p-4">
+            <AntCard key={a.id} id={`action-${a.id}`} className="scroll-mt-24">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                    <span className="chip">{ACTION_CATEGORIES[a.category] ?? a.category}</span>
-                    <span className="chip">{ORIGIN[a.origin] ?? a.origin}</span>
-                    <span className="faint text-xs tabular-nums">優先度 {a.priority}</span>
+                    <Tag>{ACTION_CATEGORIES[a.category] ?? a.category}</Tag>
+                    <Tag color="default">{ORIGIN[a.origin] ?? a.origin}</Tag>
+                    <Tag color={a.status === "done" ? "green" : a.status === "doing" ? "gold" : "default"}>{ACTION_STATUS[a.status] ?? a.status}</Tag>
+                    <span className="faint text-sm tabular-nums">優先度 {a.priority}</span>
                   </div>
-                  <div className="font-semibold">{a.title}</div>
-                  <div className="muted mt-1 text-sm">{a.detail}</div>
-                  {ev.promptId && <Link href={`/projects/${pid}/prompts/${ev.promptId}`} className="faint mt-1 inline-block text-xs underline">根拠の質問を見る</Link>}
+                  <h2 className="break-words font-semibold">{a.title}</h2>
+                  <div className="muted mt-2 whitespace-pre-wrap break-words text-sm">{a.detail}</div>
+                  {ev.promptId && <div className="mt-3"><Button size="small" href={`/projects/${pid}/prompts/${ev.promptId}?${new URLSearchParams({ ...(ev.runId ? { run: String(ev.runId) } : {}), ...(ev.engine && ev.engine !== "all" ? { engine: ev.engine } : {}) })}`}>根拠の質問・回答を見る</Button></div>}
+                  <ActionEvidence projectId={pid} evidence={ev} title={a.title} />
                   {eff && (
-                    <div className="mt-2 text-xs">
-                      効果（{eff.scope}の自社言及率）: {pct(eff.b)} → <b>{pct(eff.af)}</b>{" "}
-                      <span style={{ color: eff.af - eff.b > 0 ? "var(--good)" : "var(--critical)" }}>{eff.af - eff.b > 0 ? "▲" : "▼"}{Math.abs((eff.af - eff.b) * 100).toFixed(1)}pt</span>
+                    <div className="mt-2 text-sm">
+                      実施前後の変化（{eff.scope}の自社言及率）: {pct(eff.b)} → <b>{pct(eff.af)}</b>{" "}
+                      <span style={{ color: eff.af > eff.b ? "var(--good)" : eff.af < eff.b ? "var(--critical)" : "var(--text-3)" }}>{eff.af > eff.b ? "▲" : eff.af < eff.b ? "▼" : "±"}{Math.abs((eff.af - eff.b) * 100).toFixed(1)}pt</span>
                       <span className="faint">（他の要因・モデル更新の影響も含む）</span>
                     </div>
                   )}
+                  {a.status === "done" && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      {!eff && <span className="faint text-sm">実施前後を比較できる計測データがまだありません。</span>}
+                      <Button size="small" href={`/projects/${pid}/runs`}>再計測・履歴を確認 →</Button>
+                    </div>
+                  )}
                 </div>
-                <form action={updateActionStatusAction} className="flex items-center gap-1">
+                <form action={updateActionStatusAction} className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
                   <input type="hidden" name="projectId" value={pid} />
                   <input type="hidden" name="actionId" value={a.id} />
-                  <select name="status" defaultValue={a.status} className="input w-28 py-1 text-xs">
+                  <label className="min-w-0 flex-1 sm:flex-none"><span className="label">対応状況を変更</span>
+                  <select name="status" defaultValue={a.status} className="input sm:w-32">
                     {Object.entries(ACTION_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </select>
-                  <button className="btn-ghost py-1 text-xs">更新</button>
+                  </select></label>
+                  <Button htmlType="submit" type="primary">更新</Button>
                 </form>
               </div>
-            </div>
+            </AntCard>
           );
         })}
-        {!rows.length && <p className="muted py-8 text-center text-sm">該当するアクションはありません。</p>}
+        {!rows.length && <Card><div className="py-7 text-center">
+          <h2 className="h2">{all.length ? "条件に一致するアクションはありません" : "改善アクションを登録しましょう"}</h2>
+          <p className="muted mx-auto mt-2 max-w-lg text-sm">{all.length ? "対応状況やカテゴリを変更すると、ほかのアクションを確認できます。" : "計測後に最新データから再検出するか、取り組みたい改善を手動で追加してください。"}</p>
+          <div className="mt-4"><Button href={all.length ? `${base}?status=all` : "#manual-action"}>{all.length ? "すべてのアクションを表示" : "最初のアクションを追加"}</Button></div>
+        </div></Card>}
       </div>
 
-      <Card title="アクションを手動で追加" sub="営業で繰り返し聞かれる質問のヘルプ記事化、顧客の成果の事例化、比較記事への掲載依頼など">
-        <form action={addManualActionAction} className="grid gap-3 md:grid-cols-6">
+      <div id="manual-action" className="scroll-mt-24"><Card title="アクションを手動で追加" sub="営業で繰り返し聞かれる質問のヘルプ記事化、顧客の成果の事例化、比較記事への掲載依頼など">
+        <form action={addManualActionAction} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <input type="hidden" name="projectId" value={pid} />
-          <select name="category" className="input md:col-span-1">{Object.entries(ACTION_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <input name="title" required className="input md:col-span-3" placeholder="何をするか" />
-          <input name="priority" type="number" defaultValue={60} className="input md:col-span-1" />
-          <button className="btn md:col-span-1 justify-center">追加</button>
-          <textarea name="detail" rows={2} className="input md:col-span-6" placeholder="詳細・担当・期限など" />
+          <label className="min-w-0 xl:col-span-2"><span className="label">改善カテゴリ</span><select name="category" className="input">{Object.entries(ACTION_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="min-w-0 xl:col-span-3"><span className="label">アクション名（必須）</span><Input name="title" required placeholder="何をするか" /></label>
+          <label className="min-w-0"><span className="label">優先度</span><Input name="priority" type="number" defaultValue={60} /></label>
+          <label className="min-w-0 sm:col-span-2 xl:col-span-6"><span className="label">実施内容・メモ</span><TextArea name="detail" rows={3} placeholder="詳細・担当・期限など" /></label>
+          <div className="sm:col-span-2 xl:col-span-6"><Button htmlType="submit" type="primary">アクションを追加</Button></div>
         </form>
-      </Card>
+      </Card></div>
     </div>
   );
 }

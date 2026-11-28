@@ -1,3 +1,5 @@
+import { Button, Input, Checkbox } from "antd";
+import TextArea from "antd/es/input/TextArea";
 import { db } from "@/lib/db";
 import { latestDoneRun } from "@/lib/models";
 import { loadDataset, promptRows, PROMPT_STATUS_LABELS } from "@/lib/analysis/metrics";
@@ -38,24 +40,25 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
             </div>
             <div className="md:col-span-2">
               <label className="label">対象ページ / テーマ（任意）</label>
-              <input name="target" className="input" placeholder="例: https://example.com/pricing の改善 / 介護施設向け勤怠管理の解説" />
+              <Input name="target" placeholder="例: https://example.com/pricing の改善 / 介護施設向け勤怠管理の解説" />
             </div>
           </div>
           <div>
             <label className="label">材料にする質問（計測結果の回答・検索クエリ・引用元を読み込みます）</label>
             <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border p-2" style={{ borderColor: "var(--border)" }}>
               {gaps.map((g, i) => (
-                <label key={g.promptId} className="flex items-start gap-2 text-sm">
-                  <input type="checkbox" name="promptIds" value={g.promptId} defaultChecked={i < 3} className="mt-1" />
+                <div key={g.promptId}>
+                  <Checkbox name="promptIds" value={g.promptId} defaultChecked={i < 3}>
                   <span>{g.text} <span className="faint text-xs">（{PROMPT_STATUS_LABELS[g.status]} ・ 自社 {pct(g.ownRate)} ・ 月間 {g.volume?.toLocaleString() ?? "—"}）</span></span>
-                </label>
+                  </Checkbox>
+                </div>
               ))}
               {!gaps.length && <p className="faint text-sm">ギャップのある質問はありません。</p>}
             </div>
           </div>
           <div>
             <label className="label">追加の材料（営業で繰り返し聞かれる質問、顧客の声、事例の要点など）</label>
-            <textarea name="notes" rows={3} className="input" />
+            <TextArea name="notes" rows={3} />
           </div>
           <SubmitButton disabled={!ai} pending="生成中…">下書きを生成</SubmitButton>
         </form>
@@ -67,14 +70,14 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
           <form action={updateDraftAction} className="space-y-2">
             <input type="hidden" name="projectId" value={pid} />
             <input type="hidden" name="draftId" value={d.id} />
-            <input name="title" defaultValue={d.title} className="input" />
-            <textarea name="content" defaultValue={d.content} rows={14} className="input font-mono text-xs leading-relaxed" />
+            <Input name="title" defaultValue={d.title} />
+            <TextArea name="content" defaultValue={d.content} rows={14} />
             <div className="flex flex-wrap items-center gap-2">
               <select name="status" defaultValue={d.status} className="input w-36 py-1.5">
                 {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
-              <button className="btn-ghost">保存</button>
-              <a className="btn-ghost" href={`data:text/markdown;charset=utf-8,${encodeURIComponent(d.content)}`} download={`draft-${d.id}.md`}>Markdownで保存</a>
+              <Button htmlType="submit">保存</Button>
+              <Button href={`data:text/markdown;charset=utf-8,${encodeURIComponent(d.content)}`} download={`draft-${d.id}.md`}>Markdownで保存</Button>
             </div>
           </form>
           <div className="mt-2 flex gap-3">
@@ -86,7 +89,7 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
             <form action={deleteDraftAction}>
               <input type="hidden" name="projectId" value={pid} />
               <input type="hidden" name="draftId" value={d.id} />
-              <button className="faint text-xs underline">削除</button>
+              <Button danger type="text" htmlType="submit">削除</Button>
             </form>
           </div>
         </Card>

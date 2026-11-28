@@ -7,6 +7,8 @@ import { Card, ENGINE_COLORS, num, PageHeader, pct, Stat, StatusBadge } from "@/
 import { StackedAreaChart, StackedBars, TrendChart } from "@/components/charts";
 import { SubmitButton } from "@/components/submit";
 import { LogUpload } from "./upload";
+import { DataTable } from "@/components/data-table";
+import { Button } from "antd";
 
 const PURPOSE_COLORS: Record<BotPurpose, string> = { user: "var(--s1)", search: "var(--s2)", training: "var(--s3)", other: "var(--s4)" };
 
@@ -57,6 +59,7 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
   const bots = d
     .prepare("SELECT bot, operator, purpose, SUM(hits) hits, SUM(CASE WHEN status >= 400 THEN hits ELSE 0 END) errors FROM bot_hits WHERE project_id = ? AND date >= ? GROUP BY bot ORDER BY hits DESC")
     .all(pid, since) as { bot: string; operator: string; purpose: BotPurpose; hits: number; errors: number }[];
+  const hasBots = bots.length > 0;
   const botWeeks = new Map<string, Record<string, number>>();
   for (const r of d.prepare("SELECT date, purpose, SUM(hits) h FROM bot_hits WHERE project_id = ? AND date >= ? AND operator != 'Google' AND operator != 'Microsoft' GROUP BY date, purpose").all(pid, since) as { date: string; purpose: string; h: number }[]) {
     const w = week(r.date);
@@ -94,16 +97,16 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
             <select name="days" defaultValue={String(days)} className="input w-auto py-1.5">
               <option value="28">直近28日</option><option value="90">直近90日</option><option value="180">直近180日</option>
             </select>
-            <button className="btn-ghost">表示</button>
+            <Button htmlType="submit">表示</Button>
           </form>
         }
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="AIアシスタント経由セッション" value={num(t("ai").s)} sub={`CV ${num(Math.round(t("ai").c))} ・ CVR ${pct(t("ai").s ? t("ai").c / t("ai").s : 0, 1)}`} />
-        <Stat label="自然検索セッション" value={num(t("organic").s)} sub={`CV ${num(Math.round(t("organic").c))} ・ CVR ${pct(t("organic").s ? t("organic").c / t("organic").s : 0, 1)}`} />
-        <Stat label="AI経由の比率" value={pct(t("ai").s / Math.max(1, t("ai").s + t("organic").s + t("other").s), 1)} sub="全セッションに占める割合" />
-        <Stat label="AIによるページ取得" value={num(bots.filter((b) => b.purpose === "user").reduce((s, b) => s + b.hits - b.errors, 0))} sub="ユーザーの質問時にAIが読みに来た回数" />
+        <Stat label="AIアシスタント経由セッション" value={hasTraffic ? num(t("ai").s) : "—"} sub={hasTraffic ? `CV ${num(Math.round(t("ai").c))} ・ CVR ${pct(t("ai").s ? t("ai").c / t("ai").s : null, 1)}` : <a href="#data-import" className="underline">期間内データなし · 流入データを取り込む</a>} />
+        <Stat label="自然検索セッション" value={hasTraffic ? num(t("organic").s) : "—"} sub={hasTraffic ? `CV ${num(Math.round(t("organic").c))} ・ CVR ${pct(t("organic").s ? t("organic").c / t("organic").s : null, 1)}` : "期間内データなし"} />
+        <Stat label="AI経由の比率" value={hasTraffic && t("ai").s + t("organic").s + t("other").s > 0 ? pct(t("ai").s / (t("ai").s + t("organic").s + t("other").s), 1) : "—"} sub={hasTraffic ? "全セッションに占める割合" : "期間内データなし"} />
+        <Stat label="AIによるページ取得" value={hasBots ? num(bots.filter((b) => b.purpose === "user").reduce((s, b) => s + b.hits - b.errors, 0)) : "—"} sub={hasBots ? "ユーザー起点の取得ログ（成功応答）" : <a href="#data-import" className="underline">期間内データなし · ログを取り込む</a>} />
       </div>
 
       {hasTraffic ? (
@@ -119,29 +122,21 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
         <Card title="流入データがまだありません"><p className="muted text-sm">下のGA4連携・CSV取込・アクセスログ取込から登録してください。</p></Card>
       )}
 
-      <Card title="ページ単位の整合チェック" sub="左から右へ: AIの回答で引用（外部計測）→ AIがページを取得（ログ）→ AIから流入（GA4）→ CV。引用されているのに流入が無い、取得されているのに引用されない、などのズレを見る">
+      <Card title="ページ単位の整合チェック" sub="引用・取得ログ・流入・CVをページごとに比較します。各データは個別の観測値で、同じ訪問や回答に紐づくものではありません。— は対象期間のデータなし、または未計測です。">
         {paths.length ? (
           <div className="overflow-x-auto">
-            <table className="tbl">
-              <thead><tr><th>ページ</th><th className="text-right">AI回答での引用<br /><span className="font-normal">最新計測</span></th><th className="text-right">AIによる取得<br /><span className="font-normal">ログ</span></th><th className="text-right">AI経由流入</th><th className="text-right">CV</th><th>所見</th></tr></thead>
-              <tbody>
-                {paths.map((r) => (
-                  <tr key={r.path}>
-                    <td className="font-mono text-xs">{r.path}</td>
-                    <td className="text-right tabular-nums">{num(r.cited)}</td>
-                    <td className="text-right tabular-nums">{num(r.fetch)}</td>
-                    <td className="text-right tabular-nums">{num(r.ai)}</td>
-                    <td className="text-right tabular-nums">{num(Math.round(r.cv * 10) / 10)}</td>
-                    <td className="text-xs">
-                      {r.fetch > 0 && r.cited === 0 ? <StatusBadge kind="warning">取得されるが計測質問では引用なし</StatusBadge>
-                        : r.cited > 0 && r.ai === 0 ? <StatusBadge kind="warning">引用されるが流入なし（ゼロクリック）</StatusBadge>
+            <DataTable columns={[
+              { key: "path", title: "ページ", width: 280 }, { key: "cited", title: <>AI回答での引用<br />最新計測</> },
+              { key: "fetch", title: <>AIによる取得<br />ログ</> }, { key: "ai", title: "AI経由流入" }, { key: "cv", title: "CV" }, { key: "note", title: "所見" },
+            ]} rows={paths.map((r) => ({ key: r.path, cells: {
+              path: <span className="break-all">{r.path}</span>, cited: run ? num(r.cited) : "—", fetch: hasBots ? num(r.fetch) : "—",
+              ai: hasTraffic ? num(r.ai) : "—", cv: hasTraffic ? num(Math.round(r.cv * 10) / 10) : "—",
+              note: run && hasBots && r.fetch > 0 && r.cited === 0 ? <StatusBadge kind="warning">取得あり・計測質問では引用なし</StatusBadge>
+                        : hasTraffic && r.cited > 0 && r.ai === 0 ? <StatusBadge kind="warning">引用あり・AI経由流入は未確認</StatusBadge>
+                        : !hasTraffic ? <StatusBadge kind="neutral">流入データ未確認</StatusBadge>
                         : r.ai > 0 && r.cv === 0 ? <StatusBadge kind="neutral">流入はあるがCVなし</StatusBadge>
-                        : r.ai > 0 ? <StatusBadge kind="good">流入・CVあり</StatusBadge> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        : r.ai > 0 ? <StatusBadge kind="good">流入・CVあり</StatusBadge> : null,
+            } }))} />
           </div>
         ) : (
           <p className="muted text-sm">計測データ・ログ・GA4のいずれかが揃うと表示されます。</p>
@@ -149,7 +144,7 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <Card title="AIクローラーの巡回（週次・目的別）" sub="Google/Bing の通常クローラーを除く。「ユーザー質問時の取得」の増加 = AI回答で参照される機会の増加">
+        <Card title="AIクローラーの巡回（週次・目的別）" sub="Google/Bing の通常クローラーを除く。取得回数と、実際の回答での引用回数は別の指標です。">
           {botWeeks.size ? (
             <StackedBars data={[...botWeeks.entries()].map(([x, v]) => ({ x, ...v }))} series={(Object.keys(PURPOSE_LABELS) as BotPurpose[]).map((k) => ({ key: k, label: PURPOSE_LABELS[k], color: PURPOSE_COLORS[k] }))} />
           ) : (
@@ -157,36 +152,26 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
           )}
         </Card>
         <Card title="クローラー別" sub="エラー率が高い = robots.txt / WAF / CDN でブロックしている可能性">
-          <table className="tbl">
-            <thead><tr><th>UA</th><th>運営</th><th>目的</th><th className="text-right">アクセス</th><th className="text-right">エラー率</th></tr></thead>
-            <tbody>
-              {bots.map((b) => {
+          <DataTable columns={[{ key: "bot", title: "UA" }, { key: "operator", title: "運営" }, { key: "purpose", title: "目的" }, { key: "hits", title: "アクセス" }, { key: "error", title: "エラー率" }]} rows={bots.map((b) => {
                 const er = b.hits ? b.errors / b.hits : 0;
-                return (
-                  <tr key={b.bot}>
-                    <td className="font-mono text-xs">{b.bot}</td>
-                    <td className="text-xs">{b.operator}</td>
-                    <td className="text-xs">{PURPOSE_LABELS[b.purpose]}</td>
-                    <td className="text-right tabular-nums">{num(b.hits)}</td>
-                    <td className="text-right">{er > 0.2 ? <StatusBadge kind="critical">{pct(er)}</StatusBadge> : <span className="tabular-nums text-xs">{pct(er)}</span>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="faint mt-2 text-xs">※UAは偽装されうるため、厳密には各社が公開するIPレンジで検証が必要です。</p>
+                return { key: b.bot, cells: {
+                  bot: b.bot, operator: b.operator, purpose: PURPOSE_LABELS[b.purpose], hits: num(b.hits),
+                  error: er > 0.2 ? <StatusBadge kind="critical">{pct(er)}</StatusBadge> : pct(er),
+                } };
+              })} />
+          <p className="faint mt-2 text-sm">※UAは偽装されうるため、厳密には各社が公開するIPレンジで検証が必要です。</p>
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div id="data-import" className="grid scroll-mt-24 gap-5 lg:grid-cols-3">
         <Card title="GA4 連携" sub={ga4Configured() ? `サービスアカウント: ${ga4ServiceEmail()}` : "未設定（.env の GA4_SERVICE_ACCOUNT_JSON）"}>
           <form action={syncGa4Action} className="space-y-2">
             <input type="hidden" name="projectId" value={pid} />
-            <div className="faint text-xs">プロパティID: {p.ga4_property_id || "未設定（プロジェクト設定）"}</div>
+            <div className="faint text-sm">プロパティID: {p.ga4_property_id || "未設定（プロジェクト設定）"}</div>
             <select name="days" className="input" defaultValue="90"><option value="28">28日</option><option value="90">90日</option><option value="365">365日</option></select>
             <SubmitButton disabled={!ga4Configured() || !p.ga4_property_id} pending="取得中…">GA4から取得</SubmitButton>
           </form>
-          <p className="faint mt-2 text-xs">サービスアカウントのメールをGA4プロパティの「閲覧者」に追加してください。</p>
+          <p className="faint mt-2 text-sm">サービスアカウントのメールをGA4プロパティの「閲覧者」に追加してください。</p>
         </Card>
         <Card title="CSV取込" sub="date,source,medium,landing_page,sessions,conversions">
           <form action={importTrafficCsvAction} className="space-y-2">
@@ -197,9 +182,9 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
         </Card>
         <Card title="アクセスログ取込" sub="Apache/Nginx combined 形式、または JSON Lines（Cloudflare Logpush 等）">
           <LogUpload projectId={pid} />
-          <div className="mt-3 flex gap-2">
-            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="bots" /><button className="faint text-xs underline">クローラーデータを削除</button></form>
-            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="traffic" /><button className="faint text-xs underline">流入データを削除</button></form>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="bots" /><Button htmlType="submit" danger>クローラーデータを削除</Button></form>
+            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="traffic" /><Button htmlType="submit" danger>流入データを削除</Button></form>
           </div>
         </Card>
       </div>

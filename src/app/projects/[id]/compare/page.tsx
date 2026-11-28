@@ -1,6 +1,8 @@
 import { doneRuns, ENGINE_LABELS, entitiesFor, INTENT_LABELS, listPrompts, listTopics, type EngineId } from "@/lib/models";
 import { ek, entityStats, loadDataset, type EntityStat } from "@/lib/analysis/metrics";
-import { Card, Empty, HeatCell, PageHeader, TabLinks } from "@/components/ui";
+import { Card, Empty, pct, PageHeader, TabLinks } from "@/components/ui";
+import { DataTable } from "@/components/data-table";
+import { Tag } from "antd";
 
 const METRICS: Record<string, { label: string; get: (s: EntityStat) => number }> = {
   rate: { label: "言及率", get: (s) => s.rate },
@@ -30,21 +32,18 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
   const base = `/projects/${pid}/compare`;
   const link = (o: Record<string, string>) => `${base}?${new URLSearchParams({ metric: sp.metric ?? "rate", entity: ek(entity), ...o })}`;
 
-  const Row = ({ label, f }: { label: string; f: (r: { run_id: number; engine: string; prompt_id: number }) => boolean }) => {
+  const row = (key: string, label: string, f: (r: { run_id: number; engine: string; prompt_id: number }) => boolean) => {
     const cells = runs.map((run) => val((r) => r.run_id === run.id && f(r)));
     const first = cells.find((c) => c);
     const last = [...cells].reverse().find((c) => c);
     const delta = first && last ? last.v - first.v : null;
-    return (
-      <tr>
-        <td className="whitespace-nowrap font-medium">{label}</td>
-        {cells.map((c, i) => <HeatCell key={i} value={c?.v ?? null} n={c?.n} />)}
-        <td className="text-right text-xs font-semibold tabular-nums" style={{ color: delta == null ? "var(--text-3)" : delta > 0 ? "var(--good)" : delta < 0 ? "var(--critical)" : "var(--text-3)" }}>
-          {delta == null ? "—" : `${delta > 0 ? "▲" : delta < 0 ? "▼" : "±"}${Math.abs(delta * 100).toFixed(1)}pt`}
-        </td>
-      </tr>
-    );
+    return { key, cells: {
+      label,
+      ...Object.fromEntries(cells.map((c, i) => [String(runs[i].id), <span key={runs[i].id} title={c ? `n=${c.n}` : "計測データなし"}>{pct(c?.v)}</span>])),
+      delta: delta == null ? "—" : <Tag color={delta > 0 ? "success" : delta < 0 ? "error" : "default"}>{delta > 0 ? "▲" : delta < 0 ? "▼" : "±"}{Math.abs(delta * 100).toFixed(1)}pt</Tag>,
+    } };
   };
+  const periodColumns = [{ key: "label", title: "対象" }, ...runs.map((r) => ({ key: String(r.id), title: r.started_at.slice(5, 10) })), { key: "delta", title: "期間の変化" }];
 
   return (
     <div className="space-y-5">
@@ -61,55 +60,26 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
       </div>
 
       <Card title={`エンジン別 × 計測回 ： ${entity.name} の${metric.label}`}>
-        <div className="overflow-x-auto">
-          <table className="tbl">
-            <thead>
-              <tr><th>エンジン</th>{runs.map((r) => <th key={r.id} className="text-center">{r.started_at.slice(5, 10)}</th>)}<th className="text-right">期間の変化</th></tr>
-            </thead>
-            <tbody>
-              <Row label="全エンジン" f={() => true} />
-              {engines.map((e) => <Row key={e} label={ENGINE_LABELS[e]} f={(r) => r.engine === e} />)}
-            </tbody>
-          </table>
-        </div>
+        <DataTable columns={periodColumns} rows={[row("all", "全エンジン", () => true), ...engines.map((e) => row(e, ENGINE_LABELS[e], (r) => r.engine === e))]} />
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Card title="トピック別 × 計測回">
-          <div className="overflow-x-auto">
-            <table className="tbl">
-              <thead><tr><th>トピック</th>{runs.map((r) => <th key={r.id} className="text-center">{r.started_at.slice(5, 10)}</th>)}<th className="text-right">変化</th></tr></thead>
-              <tbody>
-                {topics.map((t) => {
+          <DataTable columns={periodColumns} rows={topics.map((t) => {
                   const ids = new Set(prompts.filter((p) => p.topic_id === t.id).map((p) => p.id));
-                  return <Row key={t.id} label={t.name} f={(r) => ids.has(r.prompt_id)} />;
-                })}
-              </tbody>
-            </table>
-          </div>
+                  return row(String(t.id), t.name, (r) => ids.has(r.prompt_id));
+                })} />
         </Card>
         <Card title={`質問の意図別 × エンジン（${latest.label}）`}>
-          <div className="overflow-x-auto">
-            <table className="tbl">
-              <thead><tr><th>意図</th>{engines.map((e) => <th key={e} className="text-center">{ENGINE_LABELS[e]}</th>)}</tr></thead>
-              <tbody>
-                {Object.entries(INTENT_LABELS).map(([k, label]) => {
+          <DataTable columns={[{ key: "label", title: "意図" }, ...engines.map((e) => ({ key: e, title: ENGINE_LABELS[e] }))]} rows={Object.entries(INTENT_LABELS).flatMap(([k, label]) => {
                   const ids = new Set(prompts.filter((p) => p.intent === k).map((p) => p.id));
-                  if (!ids.size) return null;
-                  return (
-                    <tr key={k}>
-                      <td className="font-medium">{label}</td>
-                      {engines.map((e) => {
+                  if (!ids.size) return [];
+                  return [{ key: k, cells: { label, ...Object.fromEntries(engines.map((e) => {
                         const c = val((r) => r.run_id === latest.id && r.engine === e && ids.has(r.prompt_id));
-                        return <HeatCell key={e} value={c?.v ?? null} n={c?.n} />;
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="faint mt-2 text-xs">指名（ブランド名入り）の質問は言及率が高くなりやすいため、非指名（おすすめ・比較・やり方）での{metric.label}が実力値です。</p>
+                        return [e, <span key={e} title={c ? `n=${c.n}` : "計測データなし"}>{pct(c?.v)}</span>];
+                      })) } }];
+                })} />
+          <p className="faint mt-2 text-sm">指名（ブランド名入り）の質問は言及率が高くなりやすいため、非指名（おすすめ・比較・やり方）での{metric.label}が実力値です。</p>
         </Card>
       </div>
     </div>
