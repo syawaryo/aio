@@ -8,7 +8,7 @@ import { StackedAreaChart, StackedBars, TrendChart } from "@/components/charts";
 import { SubmitButton } from "@/components/submit";
 import { LogUpload } from "./upload";
 import { DataTable } from "@/components/data-table";
-import { Button } from "antd";
+import { Button } from "@mantine/core";
 
 const PURPOSE_COLORS: Record<BotPurpose, string> = { user: "var(--s1)", search: "var(--s2)", training: "var(--s3)", other: "var(--s4)" };
 
@@ -97,7 +97,7 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
             <select name="days" defaultValue={String(days)} className="input w-auto py-1.5">
               <option value="28">直近28日</option><option value="90">直近90日</option><option value="180">直近180日</option>
             </select>
-            <Button htmlType="submit">表示</Button>
+            <Button variant="filled" type="submit">表示</Button>
           </form>
         }
       />
@@ -152,7 +152,7 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
           )}
         </Card>
         <Card title="クローラー別" sub="エラー率が高い = robots.txt / WAF / CDN でブロックしている可能性">
-          <DataTable columns={[{ key: "bot", title: "UA" }, { key: "operator", title: "運営" }, { key: "purpose", title: "目的" }, { key: "hits", title: "アクセス" }, { key: "error", title: "エラー率" }]} rows={bots.map((b) => {
+          <DataTable columns={[{ key: "bot", title: "UA" }, { key: "operator", title: "運営" }, { key: "purpose", title: "目的" }, { key: "hits", title: "アクセス" }, { key: "red", title: "エラー率" }]} rows={bots.map((b) => {
                 const er = b.hits ? b.errors / b.hits : 0;
                 return { key: b.bot, cells: {
                   bot: b.bot, operator: b.operator, purpose: PURPOSE_LABELS[b.purpose], hits: num(b.hits),
@@ -183,8 +183,8 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
         <Card title="アクセスログ取込" sub="Apache/Nginx combined 形式、または JSON Lines（Cloudflare Logpush 等）">
           <LogUpload projectId={pid} />
           <div className="mt-3 flex flex-wrap gap-2">
-            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="bots" /><Button htmlType="submit" danger>クローラーデータを削除</Button></form>
-            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="traffic" /><Button htmlType="submit" danger>流入データを削除</Button></form>
+            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="bots" /><Button variant="light" type="submit" color="red">クローラーデータを削除</Button></form>
+            <form action={clearTrafficAction}><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="traffic" /><Button variant="light" type="submit" color="red">流入データを削除</Button></form>
           </div>
         </Card>
       </div>

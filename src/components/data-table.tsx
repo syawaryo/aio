@@ -1,14 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Table } from "antd";
+import { Table, Text } from "@mantine/core";
 
-/** Keep RSC slots inside an element: rc-table treats a bare lazy slot as a legacy render object. */
 export function DataTable({ columns, rows }: {
   columns: { key: string; title: ReactNode; width?: number }[];
   rows: { key: string | number; cells: Record<string, ReactNode> }[];
 }) {
-  return <Table rowKey="key" pagination={false} scroll={{ x: "max-content" }}
-    columns={columns.map(({ key, title, width }) => ({ key, title, width, render: (_: unknown, row: typeof rows[number]) => <>{row.cells[key]}</> }))}
-    dataSource={rows} />;
+  return <Table.ScrollContainer minWidth={560} type="native">
+    <Table verticalSpacing="sm" horizontalSpacing="md" highlightOnHover>
+      <Table.Thead><Table.Tr>{columns.map(({ key, title, width }) => <Table.Th key={key} w={width}>{title}</Table.Th>)}</Table.Tr></Table.Thead>
+      <Table.Tbody>{rows.length ? rows.map(row => <Table.Tr key={row.key}>{columns.map(({ key }) => <Table.Td key={key}><>{row.cells[key]}</></Table.Td>)}</Table.Tr>) : <Table.Tr><Table.Td colSpan={columns.length}><Text size="sm" c="dimmed" ta="center" py="lg">データがありません</Text></Table.Td></Table.Tr>}</Table.Tbody>
+    </Table>
+  </Table.ScrollContainer>;
 }

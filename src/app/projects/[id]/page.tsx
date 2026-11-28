@@ -1,4 +1,4 @@
-import { Button } from "antd";
+import { Button } from "@mantine/core";
 import { db } from "@/lib/db";
 import { doneRuns, ENGINE_LABELS, getProject, INTENT_LABELS, SOURCE_TYPE_LABELS, type EngineId } from "@/lib/models";
 import { entityStats, loadDataset, promptRows, domainRows, sourceTypeBreakdown, weightedVisibility, PROMPT_STATUS_LABELS, type Dataset } from "@/lib/analysis/metrics";
@@ -11,7 +11,7 @@ export default async function Dashboard({ params, searchParams }: {
 }) {
   const { id } = await params; const sp = await searchParams; const pid = Number(id);
   const p = getProject(pid)!; const runs = doneRuns(pid); const base = `/projects/${pid}`;
-  if (!runs.length) return <Empty title="最初の計測を始めましょう" action={<Button type="primary" href={`${base}/prompts?tab=manage`}>質問を登録する</Button>}>質問を登録して検索モデルを接続すると、競合との違いを確認できます。<Button type="link" href={`${base}/runs`}>登録済みの質問を計測</Button></Empty>;
+  if (!runs.length) return <Empty title="最初の計測を始めましょう" action={<Button component="a" href={`${base}/prompts?tab=manage`}>質問を登録する</Button>}>質問を登録して検索モデルを接続すると、競合との違いを確認できます。<Button variant="subtle" component="a" href={`${base}/runs`}>登録済みの質問を計測</Button></Empty>;
   const selected = runs.find(r => String(r.id) === sp.run) ?? runs[runs.length - 1];
   const index = runs.findIndex(r => r.id === selected.id); const previous = index > 0 ? runs[index - 1] : null;
   const allRaw = loadDataset(pid, runs.map(r => r.id));
@@ -39,5 +39,5 @@ export default async function Dashboard({ params, searchParams }: {
     matrix: modelIds.map(e => ({ engine: ENGINE_LABELS[e], engineId: e, values: Object.fromEntries(entityStats(ds, r => r.engine === e).map(s => [s.key, s.n ? s.rate : null])) })),
     weighted: rows.length ? wv.weighted : null, coverage: wv.coverage,
   };
-  return <AnalyticsDashboard data={data} />;
+  return <AnalyticsDashboard key={`${data.run}-${data.engine}`} data={data} />;
 }

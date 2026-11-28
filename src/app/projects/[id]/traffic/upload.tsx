@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "antd";
+import { Button } from "@mantine/core";
 
 export function LogUpload({ projectId }: { projectId: number }) {
   const [msg, setMsg] = useState<string>("");
@@ -30,7 +30,7 @@ export function LogUpload({ projectId }: { projectId: number }) {
       }}
     >
       <input type="file" name="file" required className="input" />
-      <Button htmlType="submit" type="primary" loading={busy} disabled={busy}>{busy ? "解析中…" : "ログを解析"}</Button>
+      <Button variant="filled" type="submit" loading={busy} disabled={busy}>{busy ? "解析中…" : "ログを解析"}</Button>
       {msg && <p role="status" className="muted text-sm">{msg}</p>}
     </form>
   );

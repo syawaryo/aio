@@ -1,21 +1,21 @@
 "use client";
-
-import { App, ConfigProvider } from "antd";
-import jaJP from "antd/locale/ja_JP";
-import type { ReactNode } from "react";
-
+import { createTheme, MantineProvider, Button, Paper, TextInput, Textarea, Select, Badge } from '@mantine/core';
+import type { ReactNode } from 'react';
+const theme = createTheme({
+  fontFamily: 'Inter, "Noto Sans JP", sans-serif',
+  headings: { fontFamily: 'Inter, "Noto Sans JP", sans-serif', fontWeight: '600' },
+  primaryColor: 'ocean', primaryShade: 7, defaultRadius: 'md',
+  colors: { ocean: ['#edf7f5','#d9ece8','#b4d8d1','#8bc2b8','#65ada0','#469789','#2c8074','#176b63','#12584f','#104940'] },
+  fontSizes: { xs: '0.75rem', sm: '0.8125rem', md: '0.875rem', lg: '1rem', xl: '1.125rem' },
+  components: {
+    Button: Button.extend({ defaultProps: { size: 'sm', fw: 500 } }),
+    Paper: Paper.extend({ defaultProps: { withBorder: true, radius: 'md' } }),
+    TextInput: TextInput.extend({ defaultProps: { size: 'sm' } }),
+    Textarea: Textarea.extend({ defaultProps: { size: 'sm' } }),
+    Select: Select.extend({ defaultProps: { size: 'sm' } }),
+    Badge: Badge.extend({ defaultProps: { variant: 'light', radius: 'sm', fw: 500, tt: 'none' } }),
+  },
+});
 export function DesignProvider({ children }: { children: ReactNode }) {
-  return <ConfigProvider locale={jaJP} theme={{ token: {
-    fontFamily: 'Inter, "Noto Sans JP", sans-serif',
-    fontSize: 14,
-    colorPrimary: "#202124", colorLink: "#303338", colorInfo: "#525964",
-    colorText: "#24262a", colorTextSecondary: "#85888e", colorBorderSecondary: "#ececef",
-    colorBgLayout: "#ffffff", borderRadius: 8, controlHeight: 36,
-  }, components: {
-    Layout: { headerBg: "#ffffff", headerColor: "#1f1f1f", headerHeight: 60 },
-    Menu: { itemSelectedBg: "#eaeaec", itemSelectedColor: "#161719", itemColor: "#686b72", itemHeight: 38, itemBorderRadius: 6 },
-    Table: { headerBg: "#fafafa", headerColor: "#85888e", headerSplitColor: "transparent", cellPaddingBlockMD: 16 },
-    Tabs: { inkBarColor: "#202124", itemSelectedColor: "#202124", itemColor: "#85888e", horizontalItemGutter: 32 },
-    Card: { headerFontSize: 14 },
-  } }}><App>{children}</App></ConfigProvider>;
+  return <MantineProvider theme={theme} forceColorScheme="light">{children}</MantineProvider>;
 }

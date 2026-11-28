@@ -1,3 +1,4 @@
+import { MetricValue, DescriptionList, PageCheckbox } from "@/components/mantine-page-parts";
 import { db, j } from "@/lib/db";
 import { getProject } from "@/lib/models";
 import { llmAvailable, type PageAdvice } from "@/lib/llm";
@@ -7,8 +8,8 @@ import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit";
 import type { z } from "zod/v4";
 import { DataTable } from "@/components/data-table";
-import { Card as AntCard, Checkbox, Input, Statistic, Tag, Descriptions } from "antd";
-import TextArea from "antd/es/input/TextArea";
+import { Paper, TextInput, Badge } from "@mantine/core";
+import { Textarea } from "@mantine/core";
 
 const SEV: Record<Severity, { kind: "critical" | "warning" | "neutral" | "good"; label: string }> = {
   critical: { kind: "critical", label: "重大" }, warning: { kind: "warning", label: "注意" }, info: { kind: "neutral", label: "改善余地" }, ok: { kind: "good", label: "OK" },
@@ -33,8 +34,8 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
       <Card title="診断するURL" sub="1行1URL（最大10件）。料金・機能・FAQ・比較記事など、AIに引用されたいページを優先">
         <form action={runAuditAction} className="space-y-3">
           <input type="hidden" name="projectId" value={pid} />
-          <TextArea name="urls" aria-label="診断するURL（1行1URL）" rows={4} defaultValue={defaults} />
-          <Checkbox name="render" defaultChecked>ヘッドレスブラウザでJS実行後の本文と比較する（時間がかかります）</Checkbox>
+          <Textarea name="urls" aria-label="診断するURL（1行1URL）" rows={4} defaultValue={defaults} />
+          <PageCheckbox name="render" defaultChecked>ヘッドレスブラウザでJS実行後の本文と比較する（時間がかかります）</PageCheckbox>
           <SubmitButton pending="診断中…（1URLあたり10〜30秒）">診断を実行</SubmitButton>
         </form>
       </Card>
@@ -45,7 +46,7 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
           title={<span className="font-mono text-sm">{url}</span>}
           sub={`診断日時 ${created_at}`}
           right={
-            <Statistic value={score} suffix="/ 100" />
+            <MetricValue value={score} suffix="/ 100" />
           }
         >
           {r.error ? (
@@ -55,10 +56,10 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
               <div className="xl:col-span-2 space-y-2">
                 {r.issues.length === 0 && <StatusBadge kind="good">大きな問題は見つかりませんでした</StatusBadge>}
                 {r.issues.map((i) => (
-                  <AntCard key={i.key} size="small">
+                  <Paper withBorder p="md" key={i.key}>
                     <div className="flex flex-wrap items-center gap-2 text-sm font-semibold"><StatusBadge kind={SEV[i.severity].kind}>{SEV[i.severity].label}</StatusBadge>{i.title}</div>
                     <div className="muted mt-1 text-sm">{i.detail}</div>
-                  </AntCard>
+                  </Paper>
                 ))}
                 {r.advice ? (
                   <div className="mt-4">
@@ -66,7 +67,7 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
                     <p className="muted mb-2 text-sm">{r.advice.summary}</p>
                     <DataTable columns={[{ key: "area", title: "領域" }, { key: "problem", title: "問題", width: 260 }, { key: "suggestion", title: "提案", width: 360 }]}
                       rows={r.advice.items.map((a, idx) => ({ key: idx, cells: {
-                        area: <Tag>{AREA[a.area] ?? a.area}</Tag>, problem: a.problem,
+                        area: <Badge>{AREA[a.area] ?? a.area}</Badge>, problem: a.problem,
                         suggestion: <>{a.suggestion}{a.example && <blockquote className="mt-2">{a.example}</blockquote>}</>,
                       } }))} />
                   </div>
@@ -74,7 +75,7 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
                   <form action={adviseAction} className="flex flex-wrap items-center gap-2 pt-2">
                     <input type="hidden" name="projectId" value={pid} />
                     <input type="hidden" name="auditId" value={auditId} />
-                    <Input name="questions" className="max-w-md" placeholder="このページで狙いたい質問（カンマ区切り・任意）" />
+                    <TextInput name="questions" className="max-w-md" placeholder="このページで狙いたい質問（カンマ区切り・任意）" />
                     <SubmitButton disabled={!llmAvailable() || !r.rawText} pending="分析中…" ghost>改善提案を生成（Claude）</SubmitButton>
                   </form>
                 )}
@@ -88,7 +89,7 @@ export default async function AuditPage({ params }: { params: Promise<{ id: stri
                         return { key: rule.bot, cells: { bot: rule.bot, status: <span title={rule.rule}>{ok ? <StatusBadge kind="good">可</StatusBadge> : <StatusBadge kind="critical">{!rule.allowed ? "robots拒否" : `HTTP ${ua?.status ?? "失敗"}`}</StatusBadge>}</span> } };
                       }) ?? []} />
                 </div>
-                <Descriptions column={1} size="small" items={[
+                <DescriptionList items={[
                   { key: "raw", label: "静的HTML本文", children: <>{r.rendering?.rawTextLength?.toLocaleString()}字</> },
                   { key: "rendered", label: "JS実行後", children: <>{r.rendering?.renderedTextLength?.toLocaleString() ?? "—"}字</> },
                   { key: "headings", label: "h2 / h3", children: <>{r.structure?.h2} / {r.structure?.h3}</> },

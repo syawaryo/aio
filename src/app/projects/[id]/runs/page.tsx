@@ -1,3 +1,4 @@
+import { PageCheckbox } from "@/components/mantine-page-parts";
 import { db } from "@/lib/db";
 import { ENGINE_LABELS, listPrompts, listRuns } from "@/lib/models";
 import { ENGINES } from "@/lib/engines";
@@ -7,7 +8,7 @@ import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit";
 import { RunProgress } from "./progress";
 import { DataTable } from "@/components/data-table";
-import { Button, Input, Checkbox } from "antd";
+import { Button, TextInput } from "@mantine/core";
 
 const STATUS: Record<string, { kind: "good" | "warning" | "critical" | "neutral"; label: string }> = {
   queued: { kind: "neutral", label: "待機中" }, running: { kind: "warning", label: "実行中" }, done: { kind: "good", label: "完了" },
@@ -36,23 +37,23 @@ export default async function RunsPage({ params }: { params: Promise<{ id: strin
               <div className="label">エンジン</div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {ENGINES.map((e) => (
-                  <Checkbox key={e.id} name="engines" value={e.id} defaultChecked={e.configured()} disabled={!e.configured()}>
+                  <PageCheckbox key={e.id} name="engines" value={e.id} defaultChecked={e.configured()} disabled={!e.configured()}>
                     <span>
                       <b>{e.label}</b> <span className="faint text-sm">{e.configured() ? e.model() : "APIキー未設定"}</span>
-                      <span className="faint block text-sm">{e.capabilities.note}</span>
+                      <span className="faint fullWidth text-sm">{e.capabilities.note}</span>
                     </span>
-                  </Checkbox>
+                  </PageCheckbox>
                 ))}
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="label">1質問あたりの試行回数</label>
-                <Input name="samples" aria-label="1質問あたりの試行回数" type="number" min={1} max={10} defaultValue={3} />
+                <TextInput name="samples" aria-label="1質問あたりの試行回数" type="number" min={1} max={10} defaultValue={3} />
               </div>
               <div className="sm:col-span-2">
                 <label className="label">ラベル（任意）</label>
-                <Input name="label" aria-label="ラベル（任意）" placeholder="例: 11月第3週 定点計測" />
+                <TextInput name="label" aria-label="ラベル（任意）" placeholder="例: 11月第3週 定点計測" />
               </div>
             </div>
             <p className="muted text-sm">
@@ -65,7 +66,7 @@ export default async function RunsPage({ params }: { params: Promise<{ id: strin
           <form action={runChecksAction} className="space-y-3">
             <input type="hidden" name="projectId" value={pid} />
             <label className="label">最大件数</label>
-            <Input name="limit" aria-label="最大件数" type="number" defaultValue={60} min={1} max={200} />
+            <TextInput name="limit" aria-label="最大件数" type="number" defaultValue={60} min={1} max={200} />
             <SubmitButton disabled={!llmAvailable()} pending="チェック中…">チェックを実行</SubmitButton>
             <p className="faint text-sm">チェック済み {checked.n}件。誤り・古い情報は「改善アクション」に誤情報の訂正として登録されます。</p>
           </form>
@@ -85,17 +86,17 @@ export default async function RunsPage({ params }: { params: Promise<{ id: strin
                     <form action={cancelRunAction}>
                       <input type="hidden" name="projectId" value={pid} />
                       <input type="hidden" name="runId" value={r.id} />
-                      <Button htmlType="submit" danger>中止</Button>
+                      <Button variant="light" type="submit" color="red">中止</Button>
                     </form>
                   )}
-                  {r.status === "done" && <Button href={`/api/projects/${pid}/export?run=${r.id}`}>CSV</Button>}
+                  {r.status === "done" && <Button variant="default" component="a" href={`/api/projects/${pid}/export?run=${r.id}`}>CSV</Button>}
           </>,
         } }))} />
       </Card>
 
       {errors.length > 0 && (
         <Card title="エラー" sub="APIキー・モデルID・レート制限を確認してください">
-          <DataTable columns={[{ key: "run", title: "計測ID" }, { key: "engine", title: "エンジン" }, { key: "error", title: "エラー", width: 480 }, { key: "count", title: "件数" }]}
+          <DataTable columns={[{ key: "run", title: "計測ID" }, { key: "engine", title: "エンジン" }, { key: "red", title: "エラー", width: 480 }, { key: "count", title: "件数" }]}
             rows={errors.map((e, i) => ({ key: i, cells: { run: e.run_id, engine: ENGINE_LABELS[e.engine as keyof typeof ENGINE_LABELS], error: <code className="break-all">{e.error.slice(0, 200)}</code>, count: e.n } }))} />
         </Card>
       )}

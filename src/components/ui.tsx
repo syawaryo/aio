@@ -1,4 +1,4 @@
-// Formatting helpers stay server-callable; interactive Ant Design UI lives in ui-client.
+// Formatting helpers stay server-callable; interactive Mantine UI lives in ui-client.
 export { PageHeader, Card, Stat, StatusBadge, RateBar, Empty, TabLinks, DemoBanner } from "./ui-client";
 
 export const pct = (v: number | null | undefined, digits = 0) =>

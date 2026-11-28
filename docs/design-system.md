@@ -2,46 +2,38 @@
 
 ## 実装状況（2026-11-28）
 
-- 本体はAnt Designを使用。数値から回答・引用元を確認し、選択した根拠を改善タスクに保存する機能を実装済み。
-- `/design-options/index.html` にA（Mantine方向）・B（Carbon方向）・C（shadcn/ui方向）の比較用HTMLモックを配置。架空データを使用し、本体のデータ保存処理には接続していない。
-- 採用方向はA。色の見直しとMantineへの本体移行は未実装。比較モック自体もMantineコンポーネントで実装したものではない。
-- 施策の具体的な修正案、顧客承認、公開履歴、商談・売上に結び付けた効果検証は今後の実装対象。
+本体をMantine 9へ移行済み。Ant Design本体・アイコン・Next.js用Registryの依存は削除した。A案の「一覧と常設の根拠パネルを並べる」構成を実データに接続している。
 
-## 採用しているもの
+- ダッシュボードは3つの指標、推移、競合比較、優先質問を表示する。
+- デスクトップ（幅1200px以上）では右側に回答・引用元パネルを常設し、狭い画面ではDrawerを使う。
+- 計測回・モデルの条件を保持して根拠を取得する。数値は対応する言及・明示引用の回答を表示し、0件の質問では全回答に切り替えられる。
+- 選択した回答ID、引用URL、計測条件を改善タスクに保存し、タスク画面から再表示できる。
+- モデル・計測回の切り替え時は根拠の選択をリセットし、前の条件で誤って保存しない。
+- `/design-options/index.html` は選定時の比較モック。架空データを使う独立したプレビューで、本体や現行配色を示すものではない。
 
-Ant Design 6を使用。`DesignProvider`のConfigProviderで日本語locale、14pxの本文、Inter / Noto Sans JPを指定。Layoutの公式トークンで白いヘッダーを指定し、部品は標準テーマを使用する。フォントはFontsourceからアプリに同梱し、閲覧時のGoogle Fonts接続に依存しない。Next.jsの初期HTMLには公式AntdRegistryでスタイルを挿入する。
+## 公式コンポーネント
 
 | 画面要素 | 実装 |
 |---|---|
-| サイドバー・全体配置 | Ant Layout / Sider / Header / Content |
-| メニュー・現在地 | Ant Menu / Breadcrumb |
-| モバイルメニュー | Ant Drawer |
-| 主指標 | Ant Statistic |
-| 表 | Ant Table（DataTableはサーバーのセルを渡すアダプター） |
-| カード・状態 | Ant Card / Tag / Alert |
-| フィルター・切替 | Ant Select / Tabs / Segmented |
-| 見出し・説明 | Ant Typography |
-| 操作 | Ant Button / Input / Collapse / Tooltip |
-| グラフ | Recharts。データ変換・系列定義はアプリ固有 |
+| 共通レイアウト | Mantine AppShell / Navbar / Header / Main |
+| ナビゲーション | NavLink / Breadcrumbs / Burger |
+| 入力・操作 | Button / TextInput / Textarea / Select / Checkbox |
+| 一覧 | Table / Table.ScrollContainer |
+| 根拠表示 | Paper / Tabs / Drawer / Select |
+| 情報表示 | Text / Title / Badge / Alert / Progress / Tooltip |
+| グラフ | Recharts（データ変換と系列はアプリ固有） |
+| アイコン | Tabler Icons、既存の一部でRadix Icons |
 
-旧Radix Themesと旧自作ナビゲーションは削除した。一部の既存アイコンはRadix Iconsを使用する。
+`DesignProvider`で共通テーマを定義する。InterとNoto Sans JPはFontsourceから同梱し、外部フォント接続に依存しない。Next.jsは公式ColorSchemeScriptとmantineHtmlPropsで初期表示のテーマを設定する。
 
-## アプリ固有の部分
+## 配色と構成
 
-画面の情報設計、データの組立て、URLのフィルター状態、業務上の表示文言はアプリの実装である。`ui-client.tsx`は標準部品を用途ごとに組み合わせるアダプターであり、独立した自作ボタンや自作統計部品を描画しない。
+白いナビゲーション・白いパネル、ニュートラルな薄いグレー背景、濃い文字を基本にする。操作と自社系列は深い青緑 `#176b63` を使い、競合系列は彩度を抑えた別色で区別する。エラー、注意、成功には意味に応じた色を使う。
 
-`globals.css`はサイドバーの固定位置、画面余白、レスポンシブ配置、グラフ色を担当する。既存フォームにはネイティブselect・file入力と、その互換スタイルが残る。ページ固有の構成や文章も独自であり、全画面を既製テンプレートへ完全置換したという意味ではない。
+アプリ固有CSSは配置・レスポンシブ・表の選択状態・グラフ色を担当する。既存Server Actionsフォームの一部には、フィールド名を維持したネイティブselect/file入力が残る。業務固有の組み合わせコンポーネントはMantineを使用し、独自のボタンや入力コントロールを再実装しない。
 
-## 構成の比較基準
+## 今後の業務機能
 
-- Profoundの公式画面を参考に、共通フィルターを一列にまとめ、主指標・推移・競合順位を一まとまりにする。
-- Money Forwardの公式画面を参考に、現在値とグラフを主役にし、補足・内訳を従属させる。
-- 画面上の色は主系列、選択状態、意味のあるステータスに使う。
-- 余白は原則8/16/24/32px、本文は14px。注釈を除いて極端に小さい文字を使わない。
-- 製品ロゴや独自資産の複製、内部実装の推測はしない。
+施策の具体的な修正原稿、顧客承認、公開履歴、商談・売上との接続は未実装。根拠付きタスク保存と、これらの将来機能を区別する。
 
-参考: [Profound](https://docs.tryprofound.com/answer-engine-insights/interpret)、[Money Forward](https://biz.moneyforward.com/support/account/guide/report02/re03.html)、[Ant Design Next.js](https://ant.design/docs/react/use-with-next/)。
-
-## 検証
-
-型検査と既存テストに加え、実データ形状のデモでデスクトップ/モバイルを目視する。指標・モデル・計測回・タブを切替え、URLと表示が対応するかを確認する。質問の検索/詳細への遷移、未計測表示、キーボード操作、ページ全体の横はみ出しも確認する。デモ表示は施策効果の検証ではない。
+参考: [Mantine Next.js](https://mantine.dev/guides/next/)、[Mantine AppShell](https://mantine.dev/core/app-shell/)。

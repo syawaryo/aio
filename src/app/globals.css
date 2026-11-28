@@ -2,74 +2,68 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Layout composition only. Interactive controls, cards and typography use Ant Design. */
+/* Mantine owns controls. These styles compose the application workspace. */
 :root {
   --default-font-family: Inter, 'Noto Sans JP', sans-serif;
   --heading-font-family: var(--default-font-family);
-  --bg: #ffffff; --surface: #fff; --surface-2: #fafafa;
-  --border: #e8e8e8; --text: #1f1f1f; --text-2: #595959; --text-3: #8c8c8c;
-  --accent: #202124; --grid: #f0f0f0;
-  --good: #389e0d; --warning: #d48806; --serious: #d46b08; --critical: #cf1322;
-  --s1: #1677ff; --s2: #722ed1; --s3: #13a8a8; --s4: #fa8c16;
-  --s5: #eb2f96; --s6: #52c41a; --s7: #2f54eb; --s8: #a0a0a0;
-  --q1: #e6f4ff; --q2: #bae0ff; --q3: #91caff; --q4: #4096ff; --q5: #1677ff; --q6: #0958d9;
+  --bg: #f5f6f6; --surface: #fff; --surface-2: #f8f9f9;
+  --border: #e2e7e5; --text: #23352f; --text-2: #5d6c66; --text-3: #7b8983;
+  --accent: #176b63; --grid: #edf0ef;
+  --good: #22765b; --warning: #a17a38; --serious: #b57535; --critical: #bc4e4e;
+  --s1: #176b63; --s2: #8297ab; --s3: #b49a72; --s4: #9787a5;
+  --s5: #8a9d77; --s6: #b28483; --s7: #6e9399; --s8: #a5ada9;
+  --q1: #edf7f5; --q2: #d9ece8; --q3: #b4d8d1; --q4: #65ada0; --q5: #2c8074; --q6: #12584f;
 }
-body { margin: 0; font-family: Inter, 'Noto Sans JP', sans-serif; font-size: 14px; color: var(--text); }
+body { margin: 0; color: var(--text); background: var(--bg); font-family: var(--default-font-family); }
 *, *::before, *::after { box-sizing: border-box; }
-:focus-visible { outline: 2px solid #91caff; outline-offset: 3px; }
-.workspace-header { height: 60px; padding: 0 32px; background: white; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; gap: 16px; line-height: normal; }
-.workspace-sider { position: fixed !important; inset: 0 auto 0 0; z-index: 20; border-right: 1px solid #f0f0f0; overflow-y: auto; }
-.workspace-sider .ant-layout-sider-children { display: flex; flex-direction: column; min-height: 100vh; }
-.sidebar-brand { display: flex; align-items: center; height: 60px; padding: 0 24px; border-bottom: 1px solid #f0f0f0; flex-shrink: 0; }
-.sidebar-bottom { margin-top: auto; padding: 20px 12px; border-top: 1px solid #f0f0f0; }
-.workspace-main { margin-left: 216px; min-width: 0; }
-.workspace-content { padding: 28px 32px 40px; min-width: 0; width: 100%; max-width: 1680px; margin-inline: auto; }
-.workspace-home { width: 100%; max-width: 1200px; margin: 0 auto; padding: 40px 32px; }
-.ant-btn.mobile-menu-button { display: none; }
-.ranking-column { padding: 24px; border-left: 1px solid #f0f0f0; }
+a { text-decoration: none; }
+:focus-visible { outline: 2px solid #469789; outline-offset: 3px; }
+.mantine-AppShell-main { background: var(--bg); }
+.mantine-Paper-root { border-color: var(--border); }
+.mantine-AppShell-navbar, .mantine-AppShell-header { border-color: var(--border); }
+.mantine-NavLink-label { font-size: 12px; }
+.workspace-nav { border-radius: 6px; margin-bottom: 4px; min-height: 39px; }
+.project-identity { border: 1px solid var(--border); border-radius: 8px; }
+.home-header { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; background: white; border-bottom: 1px solid var(--border); }
+.workspace-home { max-width: 1240px; margin: auto; padding: 36px 28px; }
+.workspace-content { max-width: 1560px; margin: auto; padding: 28px; min-width: 0; }
+.workspace-dashboard { min-width: 0; }
+.analysis-workbench { display: grid; grid-template-columns: minmax(0,1fr) 360px; align-items: start; }
+.analysis-main { min-width: 0; padding: 26px; }
+.analysis-evidence { position: sticky; top: 64px; height: calc(100dvh - 64px); background: white; border-left: 1px solid var(--border); min-width: 0; }
+.analysis-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(220px, 1fr); gap: 16px; }
+.kpi-value { color: var(--text); font-size: 30px; line-height: 1.3; font-weight: 500; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.kpi-value:hover { color: var(--accent); }
+.metric-link { font-variant-numeric: tabular-nums; text-decoration: underline; text-decoration-color: #bfd2cc; text-underline-offset: 4px; font-weight: 500; }
+.mantine-Table-th { color: var(--text-3); font-weight: 500; font-size: 11px; background: #fafbfb; white-space: nowrap; }
+.mantine-Table-td { font-size: 13px; }
+.question-results tr[data-selected] { background: #edf5f2; }
+.question-results tr[data-selected] td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.question-results td:first-child { min-width: 260px; }
 .skip-link { position: fixed; left: 16px; top: -100px; z-index: 9999; padding: 12px; background: white; }
 .skip-link:focus { top: 8px; }
 .panel-stack { display: grid; gap: 24px; }
-.question-text { color: #1677ff; line-height: 1.7; }
-.text-link { color: #1677ff; text-decoration: none; }
+.question-text { color: var(--accent); line-height: 1.7; }
+.text-link { color: var(--accent); text-decoration: none; }
 .text-link:hover { text-decoration: underline; }
 .table-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 16px; color: var(--text-3); }
 .evidence-note { color: var(--text-3); font-size: 12px; line-height: 1.7; }
-.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px; }
-.filter-label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.action-card { scroll-margin-top: 24px; }
-.workspace-sider, .workspace-sider .ant-menu { background: #f8f8f9 !important; }
-.workspace-sider .ant-menu-item-group-title { font-size: 11px; letter-spacing: .06em; padding: 22px 24px 7px; }
-.workspace-sider .ant-menu-item { width: calc(100% - 24px); margin-inline: 12px; padding-inline: 12px !important; font-size: 13px; }
-.analytics-workspace .ant-tabs-nav { margin-bottom: 22px; }
-.analytics-workspace .ant-tabs-tab { font-size: 15px; padding-block: 16px; }
-.metric-tabs { margin: 4px 0 18px; }
-.metric-tabs .ant-segmented { background: transparent; padding: 0; }
-.metric-tabs .ant-segmented-item { color: #8b8e94; padding: 3px 10px; }
-.metric-tabs .ant-segmented-item-selected { background: #f0f0f2; color: #24262a; box-shadow: none; }
-.metric-link.ant-btn { padding: 0 3px; height: auto; font-weight: 500; font-variant-numeric: tabular-nums; text-decoration: underline; text-decoration-color: #c7c9cd; text-underline-offset: 5px; }
-.metric-link.ant-btn:hover { background: #f0f1f3; }
-.summary-strip { border-block: 1px solid #ececef; padding: 20px 0; }
-.summary-strip .ant-statistic-content { font-size: 23px; }
-.summary-strip .ant-statistic-title { font-size: 12px; }
-.analysis-section-caption { font-size: 12px; color: #8b8e94; }
-.analytics-workspace .ant-table-cell a { color: #34373c; }
-@media (max-width: 1199px) { .ranking-column { border-left: 0; border-top: 1px solid #f0f0f0; } }
+.filter-bar, .filter-label { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.filter-bar { margin-bottom: 24px; }
+.action-card, [id^='action-'] { scroll-margin-top: 80px; }
+@media (min-width: 1700px) { .analysis-workbench { grid-template-columns: minmax(0,1fr) 400px; } .analysis-main { padding: 32px; } }
+@media (max-width: 1199px) { .analysis-workbench { display: block; } .analysis-evidence { display: none; } }
 @media (max-width: 767px) {
-  .workspace-sider { display: none; }
-  .workspace-main { margin-left: 0; }
-  .workspace-header { padding: 0 16px; }
-  .workspace-header .ant-breadcrumb li:not(:last-child) { display: none; }
-  .workspace-content, .workspace-home { padding: 20px 16px; }
-  .ant-btn.mobile-menu-button { display: inline-flex; }
+  .workspace-content, .workspace-home, .analysis-main { padding: 20px 16px; }
+  .workspace-breadcrumb > *:not(:last-child) { display: none; }
+  .analysis-grid { grid-template-columns: minmax(0,1fr); }
+  .kpi-value { font-size: 27px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
-
-/* Native server-action forms on secondary screens retain their field names. */
 @layer components {
   .muted { color: var(--text-2); } .faint { color: var(--text-3); }
-  .input { @apply w-full min-w-0 rounded-md border px-3 py-1.5 text-sm; color: var(--text); background: white; border-color: #d9d9d9; }
-  .input:focus { outline: none; border-color: #4096ff; box-shadow: 0 0 0 2px #0591ff1a; }
+  .input { @apply w-full min-w-0 rounded-md border px-3 py-1.5 text-sm; color: var(--text); background: white; border-color: var(--border); }
+  .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px #176b631a; }
   .label { @apply mb-2 block text-sm font-medium; color: var(--text-2); }
   .h1 { @apply text-2xl font-semibold; line-height: 1.4; overflow-wrap: anywhere; }
   .h2 { @apply text-base font-semibold; line-height: 1.6; }

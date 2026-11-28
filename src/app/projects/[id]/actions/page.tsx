@@ -1,6 +1,6 @@
 import { ActionEvidence } from "@/components/action-evidence";
-import { Button, Input, Tag, Card as AntCard } from "antd";
-import TextArea from "antd/es/input/TextArea";
+import { Button, TextInput, Badge, Paper } from "@mantine/core";
+import { Textarea } from "@mantine/core";
 import { db, j } from "@/lib/db";
 import { doneRuns } from "@/lib/models";
 import { entityStats, loadDataset } from "@/lib/analysis/metrics";
@@ -50,7 +50,7 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
         right={
           <form action={regenerateActionsAction}>
             <input type="hidden" name="projectId" value={pid} />
-            <Button htmlType="submit" type="primary">最新データから再検出</Button>
+            <Button variant="filled" type="submit">最新データから再検出</Button>
           </form>
         }
       />
@@ -69,14 +69,14 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
               {Object.entries(ACTION_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <div className="flex flex-wrap items-center gap-3"><Button htmlType="submit" type="primary">条件を適用</Button>
-            {(category || status !== "all") && <Button href={`${base}?status=all`}>すべて表示</Button>}
+          <div className="flex flex-wrap items-center gap-3"><Button variant="filled" type="submit">条件を適用</Button>
+            {(category || status !== "all") && <Button variant="default" component="a" href={`${base}?status=all`}>すべて表示</Button>}
           </div>
         </form>
       </Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2"><Tag>{rows.length}件</Tag><span className="faint text-sm">全 {all.length}件 · 優先度が高い順</span></div>
-        <Button href="#manual-action">アクションを追加</Button>
+        <div className="flex items-center gap-2"><Badge>{rows.length}件</Badge><span className="faint text-sm">全 {all.length}件 · 優先度が高い順</span></div>
+        <Button variant="default" component="a" href="#manual-action">アクションを追加</Button>
       </div>
 
       <div className="space-y-3">
@@ -84,18 +84,18 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
           const ev = j<Record<string, unknown> & { promptId?: number; runId?: number; engine?: string }>(a.evidence, {});
           const eff = effect(a);
           return (
-            <AntCard key={a.id} id={`action-${a.id}`} className="scroll-mt-24">
+            <Paper withBorder p="md" key={a.id} id={`action-${a.id}`} className="scroll-mt-24">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                    <Tag>{ACTION_CATEGORIES[a.category] ?? a.category}</Tag>
-                    <Tag color="default">{ORIGIN[a.origin] ?? a.origin}</Tag>
-                    <Tag color={a.status === "done" ? "green" : a.status === "doing" ? "gold" : "default"}>{ACTION_STATUS[a.status] ?? a.status}</Tag>
+                    <Badge>{ACTION_CATEGORIES[a.category] ?? a.category}</Badge>
+                    <Badge color="gray">{ORIGIN[a.origin] ?? a.origin}</Badge>
+                    <Badge color={a.status === "done" ? "green" : a.status === "doing" ? "yellow" : "gray"}>{ACTION_STATUS[a.status] ?? a.status}</Badge>
                     <span className="faint text-sm tabular-nums">優先度 {a.priority}</span>
                   </div>
                   <h2 className="break-words font-semibold">{a.title}</h2>
                   <div className="muted mt-2 whitespace-pre-wrap break-words text-sm">{a.detail}</div>
-                  {ev.promptId && <div className="mt-3"><Button size="small" href={`/projects/${pid}/prompts/${ev.promptId}?${new URLSearchParams({ ...(ev.runId ? { run: String(ev.runId) } : {}), ...(ev.engine && ev.engine !== "all" ? { engine: ev.engine } : {}) })}`}>根拠の質問・回答を見る</Button></div>}
+                  {ev.promptId && <div className="mt-3"><Button variant="default" size="xs" component="a" href={`/projects/${pid}/prompts/${ev.promptId}?${new URLSearchParams({ ...(ev.runId ? { run: String(ev.runId) } : {}), ...(ev.engine && ev.engine !== "all" ? { engine: ev.engine } : {}) })}`}>根拠の質問・回答を見る</Button></div>}
                   <ActionEvidence projectId={pid} evidence={ev} title={a.title} />
                   {eff && (
                     <div className="mt-2 text-sm">
@@ -107,7 +107,7 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
                   {a.status === "done" && (
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       {!eff && <span className="faint text-sm">実施前後を比較できる計測データがまだありません。</span>}
-                      <Button size="small" href={`/projects/${pid}/runs`}>再計測・履歴を確認 →</Button>
+                      <Button variant="default" size="xs" component="a" href={`/projects/${pid}/runs`}>再計測・履歴を確認 →</Button>
                     </div>
                   )}
                 </div>
@@ -118,16 +118,16 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
                   <select name="status" defaultValue={a.status} className="input sm:w-32">
                     {Object.entries(ACTION_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select></label>
-                  <Button htmlType="submit" type="primary">更新</Button>
+                  <Button variant="filled" type="submit">更新</Button>
                 </form>
               </div>
-            </AntCard>
+            </Paper>
           );
         })}
         {!rows.length && <Card><div className="py-7 text-center">
           <h2 className="h2">{all.length ? "条件に一致するアクションはありません" : "改善アクションを登録しましょう"}</h2>
           <p className="muted mx-auto mt-2 max-w-lg text-sm">{all.length ? "対応状況やカテゴリを変更すると、ほかのアクションを確認できます。" : "計測後に最新データから再検出するか、取り組みたい改善を手動で追加してください。"}</p>
-          <div className="mt-4"><Button href={all.length ? `${base}?status=all` : "#manual-action"}>{all.length ? "すべてのアクションを表示" : "最初のアクションを追加"}</Button></div>
+          <div className="mt-4"><Button variant="default" component="a" href={all.length ? `${base}?status=all` : "#manual-action"}>{all.length ? "すべてのアクションを表示" : "最初のアクションを追加"}</Button></div>
         </div></Card>}
       </div>
 
@@ -135,10 +135,10 @@ export default async function ActionsPage({ params, searchParams }: { params: Pr
         <form action={addManualActionAction} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <input type="hidden" name="projectId" value={pid} />
           <label className="min-w-0 xl:col-span-2"><span className="label">改善カテゴリ</span><select name="category" className="input">{Object.entries(ACTION_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label className="min-w-0 xl:col-span-3"><span className="label">アクション名（必須）</span><Input name="title" required placeholder="何をするか" /></label>
-          <label className="min-w-0"><span className="label">優先度</span><Input name="priority" type="number" defaultValue={60} /></label>
-          <label className="min-w-0 sm:col-span-2 xl:col-span-6"><span className="label">実施内容・メモ</span><TextArea name="detail" rows={3} placeholder="詳細・担当・期限など" /></label>
-          <div className="sm:col-span-2 xl:col-span-6"><Button htmlType="submit" type="primary">アクションを追加</Button></div>
+          <label className="min-w-0 xl:col-span-3"><span className="label">アクション名（必須）</span><TextInput name="title" required placeholder="何をするか" /></label>
+          <label className="min-w-0"><span className="label">優先度</span><TextInput name="priority" type="number" defaultValue={60} /></label>
+          <label className="min-w-0 sm:col-span-2 xl:col-span-6"><span className="label">実施内容・メモ</span><Textarea name="detail" rows={3} placeholder="詳細・担当・期限など" /></label>
+          <div className="sm:col-span-2 xl:col-span-6"><Button variant="filled" type="submit">アクションを追加</Button></div>
         </form>
       </Card></div>
     </div>

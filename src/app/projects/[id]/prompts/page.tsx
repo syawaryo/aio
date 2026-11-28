@@ -1,5 +1,5 @@
-import { Button, Input, Tag } from "antd";
-import TextArea from "antd/es/input/TextArea";
+import { Button, TextInput, Badge } from "@mantine/core";
+import { Textarea } from "@mantine/core";
 import Link from "next/link";
 import { ENGINE_LABELS, INTENT_LABELS, listPrompts, listTopics, doneRuns, type EngineId } from "@/lib/models";
 import { ek, loadDataset, promptRows, PROMPT_STATUS_LABELS, type PromptStatus } from "@/lib/analysis/metrics";
@@ -78,7 +78,7 @@ export default async function PromptsPage({ params, searchParams }: {
             <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <label className="min-w-0 sm:col-span-2 xl:col-span-3">
                 <span className="label">質問を検索</span>
-                <Input name="q" type="search" defaultValue={query} placeholder="料金、比較、サポートなど" />
+                <TextInput name="q" type="search" defaultValue={query} placeholder="料金、比較、サポートなど" />
               </label>
               <label className="min-w-0">
                 <span className="label">計測回</span>
@@ -119,12 +119,12 @@ export default async function PromptsPage({ params, searchParams }: {
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button htmlType="submit" type="primary">条件を適用</Button>
-              {hasFilters && <Button href={href({ q: undefined, status: undefined, topic: undefined })}>絞り込みを解除</Button>}
+              <Button variant="filled" type="submit">条件を適用</Button>
+              {hasFilters && <Button variant="default" component="a" href={href({ q: undefined, status: undefined, topic: undefined })}>絞り込みを解除</Button>}
             </div>
           </form>
           <div className="my-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4" style={{ borderColor: "var(--border)" }}>
-            <div className="flex items-center gap-2"><Tag>{rows.length}件</Tag><span className="faint text-sm">計測済み {allRows.length}件中</span></div>
+            <div className="flex items-center gap-2"><Badge>{rows.length}件</Badge><span className="faint text-sm">計測済み {allRows.length}件中</span></div>
             {run && <span className="faint text-sm">{run.label} · {engine ? ENGINE_LABELS[engine] : "全モデル"} · 各質問 {run.samples}回試行</span>}
           </div>
           {!rows.length ? (
@@ -132,9 +132,9 @@ export default async function PromptsPage({ params, searchParams }: {
               <h2 className="h2">{invalidRun ? "指定した計測データを表示できません" : !runs.length ? "まだ計測データがありません" : allRows.length ? "条件に一致する質問がありません" : "この計測には質問の結果がありません"}</h2>
               <p className="muted mx-auto mt-2 max-w-lg text-sm">{invalidRun ? "このプロジェクトで完了した計測を選択してください。" : !runs.length ? "質問を登録し、計測を実行すると自社・競合の回答を比較できます。" : allRows.length ? "検索語を短くするか、判定・トピックの絞り込みを解除してください。" : "計測履歴から実行状況を確認するか、質問を追加してください。"}</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
-                {invalidRun ? <Button href={href({ run: undefined })}>最新の計測を表示</Button>
-                  : allRows.length ? <Button href={href({ q: undefined, status: undefined, topic: undefined })}>絞り込みを解除</Button>
-                  : <><Button href={`/projects/${pid}/runs`}>計測・履歴を確認</Button><Button href={href({ tab: "manage" })}>質問を登録</Button></>}
+                {invalidRun ? <Button variant="default" component="a" href={href({ run: undefined })}>最新の計測を表示</Button>
+                  : allRows.length ? <Button variant="default" component="a" href={href({ q: undefined, status: undefined, topic: undefined })}>絞り込みを解除</Button>
+                  : <><Button variant="default" component="a" href={`/projects/${pid}/runs`}>計測・履歴を確認</Button><Button variant="default" component="a" href={href({ tab: "manage" })}>質問を登録</Button></>}
               </div>
             </div>
           ) : (
@@ -174,14 +174,14 @@ function ManagePrompts({ pid, topics }: { pid: number; topics: { id: number; nam
               <option value="ai" disabled={!ai}>AI生成（Claude）{ai ? "" : " ※APIキー未設定"}</option>
               <option value="template">テンプレート生成</option>
             </select>
-            <Input name="count" type="number" defaultValue={30} min={5} max={100} />
-            <Button htmlType="submit" type="primary" className="w-full">質問を生成して追加</Button>
+            <TextInput name="count" type="number" defaultValue={30} min={5} max={100} />
+            <Button variant="filled" type="submit" className="w-full">質問を生成して追加</Button>
           </form>
         </Card>
         <Card title="手入力" sub="1行1質問">
           <form action={addPromptsAction} className="space-y-3">
             <input type="hidden" name="projectId" value={pid} />
-            <TextArea name="texts" rows={4} placeholder={"営業でよく聞かれる質問、サポートへの問い合わせ文面などをそのまま"} />
+            <Textarea name="texts" rows={4} placeholder={"営業でよく聞かれる質問、サポートへの問い合わせ文面などをそのまま"} />
             <div className="flex gap-2">
               <select name="topicId" className="input">
                 <option value="">トピックなし</option>
@@ -191,15 +191,15 @@ function ManagePrompts({ pid, topics }: { pid: number; topics: { id: number; nam
                 {Object.entries(INTENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
-            <Button htmlType="submit" type="primary" className="w-full">追加</Button>
+            <Button variant="filled" type="submit" className="w-full">追加</Button>
           </form>
         </Card>
         <Card title="CSV取込（ボリューム付き）" sub="text,keyword,volume,intent,topic">
           <form action={importPromptsCsvAction} className="space-y-3">
             <input type="hidden" name="projectId" value={pid} />
-            <TextArea name="csv" rows={4} className="font-mono text-sm" placeholder={"勤怠管理のおすすめは？,勤怠管理 おすすめ,14800,recommend,勤怠管理"} />
-            <Input name="volume_source" placeholder="ボリュームの出典（例: キーワードプランナー 2026/11）" />
-            <Button htmlType="submit" type="primary" className="w-full">取り込む</Button>
+            <Textarea name="csv" rows={4} className="font-mono text-sm" placeholder={"勤怠管理のおすすめは？,勤怠管理 おすすめ,14800,recommend,勤怠管理"} />
+            <TextInput name="volume_source" placeholder="ボリュームの出典（例: キーワードプランナー 2026/11）" />
+            <Button variant="filled" type="submit" className="w-full">取り込む</Button>
           </form>
         </Card>
       </div>
@@ -215,17 +215,17 @@ function ManagePrompts({ pid, topics }: { pid: number; topics: { id: number; nam
                       <select name="intent" aria-label="質問の意図" defaultValue={p.intent} className="input w-24">
                         {Object.entries(INTENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </select>
-                      <Input name="keyword" aria-label="対応キーワード" placeholder="対応キーワード" defaultValue={p.keyword} style={{ width: 170 }} />
-                      <Input name="volume" aria-label="月間検索数" placeholder="月間検索数" type="number" defaultValue={p.volume ?? ""} style={{ width: 100 }} />
-                      <Input name="volume_source" aria-label="検索数の出典" placeholder="検索数の出典" defaultValue={p.volume_source} style={{ width: 150 }} />
+                      <TextInput name="keyword" aria-label="対応キーワード" placeholder="対応キーワード" defaultValue={p.keyword} style={{ width: 170 }} />
+                      <TextInput name="volume" aria-label="月間検索数" placeholder="月間検索数" type="number" defaultValue={p.volume ?? ""} style={{ width: 100 }} />
+                      <TextInput name="volume_source" aria-label="検索数の出典" placeholder="検索数の出典" defaultValue={p.volume_source} style={{ width: 150 }} />
                       <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} />有効</label>
-                      <Button htmlType="submit" type="primary" size="small">保存</Button>
+                      <Button variant="filled" type="submit" size="xs">保存</Button>
                     </form>,
               delete:
                     <form action={deletePromptAction}>
                       <input type="hidden" name="projectId" value={pid} />
                       <input type="hidden" name="promptId" value={p.id} />
-                      <Button htmlType="submit" type="primary" danger size="small">削除</Button>
+                      <Button variant="light" type="submit" color="red" size="xs">削除</Button>
                     </form>,
             } }))} />
         </div>

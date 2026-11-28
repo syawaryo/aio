@@ -2,7 +2,7 @@ import { doneRuns, ENGINE_LABELS, entitiesFor, INTENT_LABELS, listPrompts, listT
 import { ek, entityStats, loadDataset, type EntityStat } from "@/lib/analysis/metrics";
 import { Card, Empty, pct, PageHeader, TabLinks } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
-import { Tag } from "antd";
+import { Badge } from "@mantine/core";
 
 const METRICS: Record<string, { label: string; get: (s: EntityStat) => number }> = {
   rate: { label: "言及率", get: (s) => s.rate },
@@ -40,7 +40,7 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
     return { key, cells: {
       label,
       ...Object.fromEntries(cells.map((c, i) => [String(runs[i].id), <span key={runs[i].id} title={c ? `n=${c.n}` : "計測データなし"}>{pct(c?.v)}</span>])),
-      delta: delta == null ? "—" : <Tag color={delta > 0 ? "success" : delta < 0 ? "error" : "default"}>{delta > 0 ? "▲" : delta < 0 ? "▼" : "±"}{Math.abs(delta * 100).toFixed(1)}pt</Tag>,
+      delta: delta == null ? "—" : <Badge color={delta > 0 ? "green" : delta < 0 ? "red" : "gray"}>{delta > 0 ? "▲" : delta < 0 ? "▼" : "±"}{Math.abs(delta * 100).toFixed(1)}pt</Badge>,
     } };
   };
   const periodColumns = [{ key: "label", title: "対象" }, ...runs.map((r) => ({ key: String(r.id), title: r.started_at.slice(5, 10) })), { key: "delta", title: "期間の変化" }];

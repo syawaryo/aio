@@ -1,4 +1,5 @@
-import { Button, Tag, Collapse } from "antd";
+import { PageAccordion } from "@/components/mantine-page-parts";
+import { Button, Badge } from "@mantine/core";
 import { DataTable } from "@/components/data-table";
 import { notFound } from "next/navigation";
 import { db, j } from "@/lib/db";
@@ -48,7 +49,7 @@ export default async function PromptDetail({ params, searchParams }: {
     <div className="space-y-5">
       <PageHeader title={prompt.text} sub="まだ完了した計測がありません。" />
       <Card title="回答の計測から始めましょう" sub="未計測のため、言及・引用・原因候補はまだ評価できません。">
-        <Button href={`/projects/${pid}/runs`}>計測を確認する</Button>
+        <Button variant="default" component="a" href={`/projects/${pid}/runs`}>計測を確認する</Button>
       </Card>
     </div>
   );
@@ -75,7 +76,7 @@ export default async function PromptDetail({ params, searchParams }: {
       <PageHeader
         title={prompt.text}
         sub={<>{INTENT_LABELS[prompt.intent]} ・ キーワード「{prompt.keyword || "—"}」 月間検索量 {num(prompt.volume)}（出典: {prompt.volume_source || "未設定"}）。AIで質問された実数ではありません。</>}
-        right={<Button href={`/projects/${pid}/prompts?run=${run.id}${engine ? `&engine=${encodeURIComponent(engine)}` : ""}`}>← 質問一覧</Button>}
+        right={<Button variant="default" component="a" href={`/projects/${pid}/prompts?run=${run.id}${engine ? `&engine=${encodeURIComponent(engine)}` : ""}`}>← 質問一覧</Button>}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,13 +87,13 @@ export default async function PromptDetail({ params, searchParams }: {
             {[...runs].reverse().map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
           {engine && <input type="hidden" name="engine" value={engine} />}
-          <Button htmlType="submit" type="primary" size="small">切り替え</Button>
+          <Button variant="filled" type="submit" size="xs">切り替え</Button>
         </form>
       </div>
 
       {!views.length && (
         <Card title="この質問の回答データがありません" sub="この計測では成功した回答が保存されていません。未計測・失敗を、言及なしや引用なしとして評価しません。">
-          <Button href={`/projects/${pid}/runs`}>計測履歴を確認</Button>
+          <Button variant="default" component="a" href={`/projects/${pid}/runs`}>計測履歴を確認</Button>
         </Card>
       )}
       {!!views.length && <p className="faint text-sm">成功した回答のみを集計しています。未計測・失敗した回答は含まれません。</p>}
@@ -111,11 +112,11 @@ export default async function PromptDetail({ params, searchParams }: {
         <>
           <TabLinks active={engine!} items={views.map((v) => ({ key: v.engine, label: ENGINE_LABELS[v.engine as EngineId], href: `${base}?run=${run.id}&engine=${v.engine}` }))} />
           <Card title={`1. 回答の原文 · ${ENGINE_LABELS[view.engine as EngineId]}`} sub={`${view.n}件の保存済み回答。ハイライトは登録した自社・競合名です。回答の揺れを試行ごとに確認できます。`}>
-            <Collapse defaultActiveKey={view.samples.length ? [String(view.samples[0].responseId)] : []} items={view.samples.map((s, i) => ({
+            <PageAccordion defaultActiveKey={view.samples.length ? [String(view.samples[0].responseId)] : []} items={view.samples.map((s, i) => ({
               key: String(s.responseId),
               label: <>
                     <span className="faint text-sm">試行{i + 1}:</span>
-                    {s.mentions.length ? s.mentions.map((m) => <Tag key={m.name} color={m.own ? "cyan" : "default"} className="ml-2">{m.rank}位 {m.name}</Tag>) : <Tag color="default" className="ml-2">登録ブランドの言及なし</Tag>}
+                    {s.mentions.length ? s.mentions.map((m) => <Badge key={m.name} color={m.own ? "cyan" : "gray"} className="ml-2">{m.rank}位 {m.name}</Badge>) : <Badge color="gray" className="ml-2">登録ブランドの言及なし</Badge>}
                   </>,
               children: <div className="whitespace-pre-wrap break-words leading-7"><Highlight text={s.answer} names={names} /></div>,
             }))} />
@@ -128,7 +129,7 @@ export default async function PromptDetail({ params, searchParams }: {
                   { key: "cited", title: "明示引用" }, { key: "retrieved", title: "返却ソース" },
                 ]} rows={view.sources.map((s) => ({ key: s.url, cells: {
                   url: <><a href={s.url} target="_blank" rel="noreferrer" className="break-all underline">{s.url}</a><div className="muted mt-1 break-words">{s.title}</div></>,
-                  type: <Tag>{SOURCE_TYPE_LABELS[s.type as SourceType]}</Tag>,
+                  type: <Badge>{SOURCE_TYPE_LABELS[s.type as SourceType]}</Badge>,
                   cited: s.cited, retrieved: s.retrieved,
                 } }))} />
                 {!view.sources.length && <p className="muted mt-3">ソース情報は保存されていません。引用されなかったとは断定できません。</p>}
@@ -193,7 +194,7 @@ export default async function PromptDetail({ params, searchParams }: {
               <ul className="space-y-2">
                 {diagnosis.reasons.map((r, i) => (
                   <li key={i}>
-                    <div className="font-semibold">{r.title} <Tag color="default">AI推定の確度 {r.confidence}</Tag></div>
+                    <div className="font-semibold">{r.title} <Badge color="gray">AI推定の確度 {r.confidence}</Badge></div>
                     <div className="muted">{r.detail}</div>
                     <div className="faint text-sm">根拠: {r.evidence}</div>
                   </li>
@@ -201,11 +202,11 @@ export default async function PromptDetail({ params, searchParams }: {
               </ul>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="faint text-sm">打ち手 {diagnosis.actions.length}件を追加済み</span>
-                <Button href={`/projects/${pid}/actions`}>改善アクションを確認 →</Button>
+                <Button variant="default" component="a" href={`/projects/${pid}/actions`}>改善アクションを確認 →</Button>
               </div>
               <ul className="space-y-1">
                 {diagnosis.actions.map((a, i) => (
-                  <li key={i} className="flex gap-2"><Tag color="default" className="shrink-0">{ACTION_CATEGORIES[a.category] ?? a.category}</Tag>{a.title}</li>
+                  <li key={i} className="flex gap-2"><Badge color="gray" className="shrink-0">{ACTION_CATEGORIES[a.category] ?? a.category}</Badge>{a.title}</li>
                 ))}
               </ul>
             </div>

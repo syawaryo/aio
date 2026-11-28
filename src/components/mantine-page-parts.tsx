@@ -1,0 +1,7 @@
+"use client";
+import type { ReactNode } from "react";
+import { Accordion, Checkbox, type CheckboxProps, Group, Stack, Text } from "@mantine/core";
+export function PageCheckbox({ children, ...props }: CheckboxProps & { children?: ReactNode }) { return <Checkbox {...props} label={children ?? props.label} />; }
+export function MetricValue({ title, value, suffix, precision }: { title?: ReactNode; value: number | string; suffix?: ReactNode; precision?: number }) { return <Stack gap={4}><Text size="sm" c="dimmed">{title}</Text><Text size="28px" fw={600}>{typeof value === "number" && precision != null ? value.toFixed(precision) : value}<Text component="span" size="sm" ml={4}>{suffix}</Text></Text></Stack>; }
+export function DescriptionList({ items }: { items: { key: string; label: ReactNode; children: ReactNode }[] }) { return <Stack gap="xs">{items.map(item => <Group key={item.key} justify="space-between" wrap="nowrap"><Text size="sm" c="dimmed">{item.label}</Text><Text size="sm">{item.children}</Text></Group>)}</Stack>; }
+export function PageAccordion({ items, defaultActiveKey }: { items: { key: string; label: ReactNode; children: ReactNode }[]; defaultActiveKey?: string[] }) { return <Accordion multiple defaultValue={defaultActiveKey} variant="separated">{items.map(item => <Accordion.Item value={item.key} key={item.key}><Accordion.Control>{item.label}</Accordion.Control><Accordion.Panel>{item.children}</Accordion.Panel></Accordion.Item>)}</Accordion>; }

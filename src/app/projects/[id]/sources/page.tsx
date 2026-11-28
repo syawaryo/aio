@@ -1,9 +1,10 @@
+import { MetricValue } from "@/components/mantine-page-parts";
 import { ENGINE_LABELS, latestDoneRun, SOURCE_TYPE_LABELS, type EngineId, type SourceType } from "@/lib/models";
 import { domainRows, loadDataset, sourceTypeBreakdown } from "@/lib/analysis/metrics";
 import { setDomainLabelAction } from "@/app/actions";
 import { Card, Empty, num, PageHeader, pct, StatusBadge, TabLinks } from "@/components/ui";
 import { DataTable } from "@/components/data-table";
-import { Button, Card as AntCard, Statistic, Tag } from "antd";
+import { Button, Paper, Badge } from "@mantine/core";
 
 export default async function SourcesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ engine?: string; type?: string }> }) {
   const { id } = await params;
@@ -40,11 +41,11 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         {(Object.keys(SOURCE_TYPE_LABELS) as SourceType[]).map((t) => (
-          <AntCard key={t} size="small" title={SOURCE_TYPE_LABELS[t]}>
-            <Statistic value={pct(breakdown.total ? (breakdown.counts[t] ?? 0) / breakdown.total : 0)} />
+          <Paper withBorder p="md" key={t} >
+            <div className="mb-2 text-sm">{SOURCE_TYPE_LABELS[t]}</div><MetricValue value={pct(breakdown.total ? (breakdown.counts[t] ?? 0) / breakdown.total : 0)} />
             <p className="muted my-2">{num(breakdown.counts[t] ?? 0)} 引用</p>
-            <Button block type={sp.type === t ? "primary" : "default"} href={qs({ type: sp.type === t ? undefined : t })}>{sp.type === t ? "絞り込みを解除" : "絞り込む"}</Button>
-          </AntCard>
+            <Button variant={sp.type === t ? "filled" : "default"} fullWidth component="a" href={qs({ type: sp.type === t ? undefined : t })}>{sp.type === t ? "絞り込みを解除" : "絞り込む"}</Button>
+          </Paper>
         ))}
       </div>
 
@@ -65,12 +66,12 @@ export default async function SourcesPage({ params, searchParams }: { params: Pr
                           {Object.entries(SOURCE_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                           <option value="auto">自動判定に戻す</option>
                         </select>
-                        <Button htmlType="submit">変更</Button>
+                        <Button variant="filled" type="submit">変更</Button>
                       </form>
                       {target && <div className="mt-1"><StatusBadge kind="warning">掲載働きかけ候補</StatusBadge></div>}
                     </>,
                     share: pct(r.share, 1), cited: r.citedResponses,
-                    engines: <>{Object.entries(r.engines).map(([e, n]) => <Tag key={e}>{ENGINE_LABELS[e as EngineId]} {n}</Tag>)}</>,
+                    engines: <>{Object.entries(r.engines).map(([e, n]) => <Badge key={e}>{ENGINE_LABELS[e as EngineId]} {n}</Badge>)}</>,
                     mentions: `${r.withOwn} / ${r.competitorOnly}`,
                     urls: <>{r.sampleUrls.slice(0, 2).map((u) => <a key={u.url} href={u.url} target="_blank" rel="noreferrer" className="block break-all hover:underline">{u.url}</a>)}</>,
                 } };
