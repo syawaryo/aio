@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, j, tx } from "@/lib/db";
 import { getProject, getPrompt, latestDoneRun, listCompetitors, listTopics, type EngineId } from "@/lib/models";
@@ -12,7 +13,12 @@ import { templatePrompts } from "@/lib/promptgen";
 import { advisePage, checkResponse, diagnosePrompt, generateDraft, generatePrompts, llmAvailable } from "@/lib/llm";
 import { buildEvidence, promptEngineViews } from "@/lib/diagnose";
 import { auditPage, type AuditResult } from "@/lib/site/audit";
-import { fetchGa4, parseTrafficCsv, saveTraffic } from "@/lib/site/ga4";
+import { fetchGa4, parseTrafficCsv, saveTraffic, serviceAccountToken } from "@/lib/site/ga4";
+import {
+  authorizationUrl, connectionAccessToken, disconnectGoogle, getConnection, googleOAuthAvailable, isGoogleService, newPending,
+  OAUTH_COOKIE, redirectIsHttps, refreshProperties, selectProperty, setConnectionResult, type GoogleService,
+} from "@/lib/site/google-oauth";
+import { fetchGsc, saveGsc } from "@/lib/site/gsc";
 import { pushDraftToWordPress } from "@/lib/wordpress";
 
 const list = (s: FormDataEntryValue | null) =>
@@ -54,7 +60,10 @@ export async function createDemoAction() {
 }
 
 export async function deleteProjectAction(fd: FormData) {
-  db().prepare("DELETE FROM projects WHERE id = ?").run(id(fd.get("projectId")));
+  const pid = id(fd.get("projectId"));
+  await disconnectGoogle(pid, "gsc");
+  await disconnectGoogle(pid, "ga4");
+  db().prepare("DELETE FROM projects WHERE id = ?").run(pid);
   redirect("/");
 }
 
@@ -260,10 +269,76 @@ export async function importTrafficCsvAction(fd: FormData) {
 
 export async function syncGa4Action(fd: FormData) {
   const pid = id(fd.get("projectId"));
-  const p = getProject(pid)!;
-  if (!p.ga4_property_id) throw new Error("GA4プロパティIDが未設定です（設定画面）");
-  const rows = await fetchGa4(p.ga4_property_id, Number(fd.get("days") ?? 90));
-  saveTraffic(pid, rows, "ga4");
+  const days = Number(fd.get("days") ?? 90);
+  const conn = getConnection(pid, "ga4");
+  if (conn) {
+    // Google連携を優先。失敗は画面に残す
+    try {
+      if (!conn.property) throw new Error("GA4プロパティを選択してください");
+      saveTraffic(pid, await fetchGa4(await connectionAccessToken(pid, "ga4"), conn.property, days), "ga4");
+      setConnectionResult(pid, "ga4", "");
+    } catch (e) {
+      setConnectionResult(pid, "ga4", (e as Error).message);
+    }
+  } else {
+    const p = getProject(pid)!;
+    if (!p.ga4_property_id) throw new Error("GA4プロパティIDが未設定です（設定画面）");
+    saveTraffic(pid, await fetchGa4(await serviceAccountToken(), p.ga4_property_id, days), "ga4");
+  }
+  revalidatePath(`/projects/${pid}/traffic`);
+}
+
+export async function syncGscAction(fd: FormData) {
+  const pid = id(fd.get("projectId"));
+  try {
+    const conn = getConnection(pid, "gsc");
+    if (!conn?.property) throw new Error("Search Consoleのプロパティを選択してください");
+    saveGsc(pid, await fetchGsc(await connectionAccessToken(pid, "gsc"), conn.property, Number(fd.get("days") ?? 90)));
+    setConnectionResult(pid, "gsc", "");
+  } catch (e) {
+    setConnectionResult(pid, "gsc", (e as Error).message);
+  }
+  revalidatePath(`/projects/${pid}/traffic`);
+}
+
+// ---------- Google連携（OAuth） ----------
+
+function googleTarget(fd: FormData): { pid: number; service: GoogleService } {
+  const pid = id(fd.get("projectId"));
+  const service = fd.get("service");
+  if (!isGoogleService(service) || !getProject(pid)) throw new Error("不正なリクエストです");
+  return { pid, service };
+}
+
+export async function connectGoogleAction(fd: FormData) {
+  const { pid, service } = googleTarget(fd);
+  if (!googleOAuthAvailable(service)) throw new Error("このGoogle連携は現在利用できません");
+  const pending = newPending(pid, service);
+  (await cookies()).set(OAUTH_COOKIE, JSON.stringify(pending), {
+    httpOnly: true, sameSite: "lax", secure: redirectIsHttps(), path: "/api/google", maxAge: 600,
+  });
+  redirect(authorizationUrl(pending));
+}
+
+export async function selectGooglePropertyAction(fd: FormData) {
+  const { pid, service } = googleTarget(fd);
+  const before = getConnection(pid, service)?.property;
+  const property = str(fd.get("property"));
+  if (!selectProperty(pid, service, property)) throw new Error("選択できないプロパティです");
+  // 別サイトの数値が残らないよう、GSCはプロパティを変えたら消して再取得してもらう
+  if (service === "gsc" && property !== before) saveGsc(pid, []);
+  revalidatePath(`/projects/${pid}/traffic`);
+}
+
+export async function refreshGooglePropertiesAction(fd: FormData) {
+  const { pid, service } = googleTarget(fd);
+  await refreshProperties(pid, service);
+  revalidatePath(`/projects/${pid}/traffic`);
+}
+
+export async function disconnectGoogleAction(fd: FormData) {
+  const { pid, service } = googleTarget(fd);
+  await disconnectGoogle(pid, service);
   revalidatePath(`/projects/${pid}/traffic`);
 }
 
@@ -271,6 +346,7 @@ export async function clearTrafficAction(fd: FormData) {
   const pid = id(fd.get("projectId"));
   const what = str(fd.get("what"));
   if (what === "bots") db().prepare("DELETE FROM bot_hits WHERE project_id = ?").run(pid);
+  else if (what === "gsc") saveGsc(pid, []);
   else db().prepare("DELETE FROM traffic_daily WHERE project_id = ?").run(pid);
   revalidatePath(`/projects/${pid}/traffic`);
 }

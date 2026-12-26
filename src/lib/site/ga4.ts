@@ -60,10 +60,14 @@ export interface TrafficRow {
   conversions: number;
 }
 
-export async function fetchGa4(propertyId: string, days: number): Promise<TrafficRow[]> {
+/** GA4_SERVICE_ACCOUNT_JSON のサービスアカウントで取得したトークン（OAuth 未接続のプロジェクト用） */
+export async function serviceAccountToken(): Promise<string> {
   const sa = serviceAccount();
   if (!sa) throw new Error("GA4 のサービスアカウントが未設定です（.env の GA4_SERVICE_ACCOUNT_JSON）");
-  const token = await accessToken(sa);
+  return accessToken(sa);
+}
+
+export async function fetchGa4(token: string, propertyId: string, days: number): Promise<TrafficRow[]> {
   const rows: TrafficRow[] = [];
   let offset = 0;
   for (;;) {

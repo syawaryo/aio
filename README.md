@@ -55,9 +55,23 @@ npm test
 - `*_MODEL` — モデルID。各社の `/v1/models` で最新を確認して設定
 - `CLAUDE_ANALYSIS_MODEL` — 分析（質問生成・診断・誤情報チェック・下書き）に使うモデル。既定 `claude-opus-5-5`
 - `GA4_SERVICE_ACCOUNT_JSON` — GA4 Data API 用。サービスアカウントのメールを GA4 プロパティの閲覧者に追加
+- `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` / `GOOGLE_OAUTH_REDIRECT_URI` / `GOOGLE_TOKEN_ENCRYPTION_KEY` — Google連携（下記）
+- `GOOGLE_OAUTH_GA4=on` — GA4 も Google連携で読む。Google の審査に通るまで本番では設定しない
 - `WP_BASE_URL` / `WP_USER` / `WP_APP_PASSWORD` — WordPress 下書き投入
 - `APP_BASIC_AUTH=user:pass` — 簡易Basic認証
 - 社内プロキシ環境では Node の fetch にプロキシを通すため `NODE_USE_ENV_PROXY=1` を付けて起動
+
+### Google連携（Search Console / GA4）
+
+「流入・クローラー」画面から、ユーザー本人の Google アカウントで接続する。要求する権限はサービスごとに読み取り専用の1つだけ。
+
+1. Google Cloud で Google Search Console API、Google Analytics Data API、Google Analytics Admin API（プロパティ一覧用）を有効にする
+2. 「ウェブ アプリケーション」の OAuth クライアントを作り、リダイレクト URI に `https://<ドメイン>/api/google/callback` を登録する
+3. `.env` に `GOOGLE_OAUTH_*` と `GOOGLE_TOKEN_ENCRYPTION_KEY` を設定する
+
+リフレッシュトークンは暗号化して DB に保存する。GA4 は、Google連携に接続したプロジェクトではそちらを使い、未接続なら従来のサービスアカウント（`GA4_SERVICE_ACCOUNT_JSON`）を使う。
+
+> 画面の保護は全体共通の Basic 認証だけで、顧客ごとのログインはまだない。複数の顧客が使う環境で Google連携を公開する前に、ログインと権限の分離が必要。
 
 ## 計測の仕組み
 
@@ -77,7 +91,7 @@ npm test
 
 - **API の回答 ≠ 消費者向けアプリの回答**。システムプロンプト、パーソナライズ、メモリ、ログイン状態、モデル設定が異なる
 - **質問の実ボリュームは誰にも分からない**。検索キーワードの月間検索数は代理指標
-- **Google AI Overviews / AI Mode** は公式APIがなく未対応（SERP API事業者経由で追加予定）
+- **Google AI Overviews / AI Mode** の回答本文は公式APIがなく未対応（SERP API事業者経由で追加予定）。自社サイトの表示・クリックは Search Console 連携で取得できる
 - AI経由の流入は過少計上されやすい（アプリからの遷移はリファラーが落ちる、AI Overviews経由は organic に混ざる）
 - クローラー判定は UA ベース。厳密には各社が公開するIPレンジで検証が必要
 - 施策の効果と、モデル更新による変動は完全には切り分けられない

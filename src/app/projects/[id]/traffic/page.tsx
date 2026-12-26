@@ -2,17 +2,20 @@ import { db } from "@/lib/db";
 import { ENGINE_LABELS, getProject, latestDoneRun, type EngineId } from "@/lib/models";
 import { PURPOSE_LABELS, type BotPurpose } from "@/lib/site/bots";
 import { ga4Configured, ga4ServiceEmail } from "@/lib/site/ga4";
-import { clearTrafficAction, importTrafficCsvAction, syncGa4Action } from "@/app/actions";
+import { getConnection, googleOAuthAvailable } from "@/lib/site/google-oauth";
+import { gscSummary } from "@/lib/site/gsc";
+import { clearTrafficAction, importTrafficCsvAction, syncGa4Action, syncGscAction } from "@/app/actions";
 import { Card, ENGINE_COLORS, num, PageHeader, pct, Stat, StatusBadge } from "@/components/ui";
 import { StackedAreaChart, StackedBars, TrendChart } from "@/components/charts";
 import { SubmitButton } from "@/components/submit";
 import { LogUpload } from "./upload";
+import { GoogleConnectionPanel, GoogleNotice, GscReport } from "./google";
 import { DataTable } from "@/components/data-table";
 import { Button } from "@mantine/core";
 
 const PURPOSE_COLORS: Record<BotPurpose, string> = { user: "var(--s1)", search: "var(--s2)", training: "var(--s3)", other: "var(--s4)" };
 
-export default async function TrafficPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ days?: string }> }) {
+export default async function TrafficPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ days?: string; google?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const pid = Number(id);
@@ -25,6 +28,13 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
     .prepare("SELECT date, channel, COALESCE(ai_engine,'') engine, SUM(sessions) s, SUM(conversions) c FROM traffic_daily WHERE project_id = ? AND date >= ? GROUP BY date, channel, engine ORDER BY date")
     .all(pid, since) as { date: string; channel: string; engine: string; s: number; c: number }[];
   const hasTraffic = daily.length > 0;
+  const gscConn = getConnection(pid, "gsc");
+  const gsc = gscSummary(pid);
+  const hasGsc = gsc.overall.n > 0;
+  const ga4Conn = getConnection(pid, "ga4");
+  const ga4Oauth = !!ga4Conn || googleOAuthAvailable("ga4");
+  // 従来のサービスアカウント方式。Google連携に接続したプロジェクトでは使わない
+  const ga4Legacy = !ga4Conn && (ga4Configured() || !ga4Oauth);
   const aiEngines = [...new Set(daily.filter((r) => r.channel === "ai").map((r) => r.engine))];
 
   // 週次に集約（日次はノイズが大きい）
@@ -122,6 +132,8 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
         <Card title="流入データがまだありません"><p className="muted text-sm">下のGA4連携・CSV取込・アクセスログ取込から登録してください。</p></Card>
       )}
 
+      {hasGsc ? <GscReport data={gsc} /> : null}
+
       <Card title="ページ単位の整合チェック" sub="引用・取得ログ・流入・CVをページごとに比較します。各データは個別の観測値で、同じ訪問や回答に紐づくものではありません。— は対象期間のデータなし、または未計測です。">
         {paths.length ? (
           <div className="overflow-x-auto">
@@ -163,8 +175,33 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
         </Card>
       </div>
 
-      <div id="data-import" className="grid scroll-mt-24 gap-5 lg:grid-cols-3">
-        <Card title="GA4 連携" sub={ga4Configured() ? `サービスアカウント: ${ga4ServiceEmail()}` : "未設定（.env の GA4_SERVICE_ACCOUNT_JSON）"}>
+      <GoogleNotice code={sp.google} />
+      <div id="data-import" className="grid scroll-mt-24 gap-5 lg:grid-cols-2">
+        <Card title="Search Console 連携" sub="Google検索と、AI Overviews / AI Mode などの表示・クリック">
+          {gscConn || googleOAuthAvailable("gsc") ? (
+            <GoogleConnectionPanel projectId={pid} service="gsc">
+              <form action={syncGscAction} className="space-y-2">
+                <input type="hidden" name="projectId" value={pid} />
+                <select name="days" aria-label="取得期間" className="input" defaultValue="90"><option value="28">28日</option><option value="90">90日</option><option value="365">365日</option></select>
+                <SubmitButton pending="取得中…">Search Consoleから取得</SubmitButton>
+              </form>
+            </GoogleConnectionPanel>
+          ) : (
+            <p className="muted text-sm">未設定（.env の GOOGLE_OAUTH_*）</p>
+          )}
+          {hasGsc ? <form action={clearTrafficAction} className="mt-3"><input type="hidden" name="projectId" value={pid} /><input type="hidden" name="what" value="gsc" /><Button variant="light" type="submit" color="red">Search Consoleのデータを削除</Button></form> : null}
+        </Card>
+        <Card title="GA4 連携" sub={!ga4Legacy ? "AIアシスタント経由のセッションとキーイベント" : ga4Configured() ? `サービスアカウント: ${ga4ServiceEmail()}` : "未設定（.env の GA4_SERVICE_ACCOUNT_JSON）"}>
+          {ga4Oauth ? (
+            <GoogleConnectionPanel projectId={pid} service="ga4">
+              <form action={syncGa4Action} className="space-y-2">
+                <input type="hidden" name="projectId" value={pid} />
+                <select name="days" aria-label="取得期間" className="input" defaultValue="90"><option value="28">28日</option><option value="90">90日</option><option value="365">365日</option></select>
+                <SubmitButton pending="取得中…">GA4から取得</SubmitButton>
+              </form>
+            </GoogleConnectionPanel>
+          ) : null}
+          {ga4Legacy ? (<div className={ga4Oauth ? "mt-4" : ""}>
           <form action={syncGa4Action} className="space-y-2">
             <input type="hidden" name="projectId" value={pid} />
             <div className="faint text-sm">プロパティID: {p.ga4_property_id || "未設定（プロジェクト設定）"}</div>
@@ -172,6 +209,7 @@ export default async function TrafficPage({ params, searchParams }: { params: Pr
             <SubmitButton disabled={!ga4Configured() || !p.ga4_property_id} pending="取得中…">GA4から取得</SubmitButton>
           </form>
           <p className="faint mt-2 text-sm">サービスアカウントのメールをGA4プロパティの「閲覧者」に追加してください。</p>
+          </div>) : null}
         </Card>
         <Card title="CSV取込" sub="date,source,medium,landing_page,sessions,conversions">
           <form action={importTrafficCsvAction} className="space-y-2">
