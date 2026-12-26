@@ -116,6 +116,27 @@ CREATE TABLE IF NOT EXISTS traffic_daily (
   origin TEXT NOT NULL                -- ga4 | csv | log | demo
 );
 CREATE INDEX IF NOT EXISTS idx_traffic ON traffic_daily(project_id, date);
+CREATE TABLE IF NOT EXISTS google_connections (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  service TEXT NOT NULL,              -- gsc | ga4
+  refresh_token TEXT NOT NULL,        -- AES-256-GCM で暗号化済み
+  property TEXT NOT NULL DEFAULT '',
+  properties TEXT NOT NULL DEFAULT '[]',
+  last_error TEXT NOT NULL DEFAULT '',
+  last_synced_at TEXT,
+  connected_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (project_id, service)
+);
+CREATE TABLE IF NOT EXISTS gsc_metrics (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  scope TEXT NOT NULL,                -- overall | ai（overall の内数）
+  dimension TEXT NOT NULL,            -- date | page | query
+  key TEXT NOT NULL,
+  clicks INTEGER NOT NULL,
+  impressions INTEGER NOT NULL,
+  position REAL,
+  PRIMARY KEY (project_id, scope, dimension, key)
+);
 CREATE TABLE IF NOT EXISTS bot_hits (
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   date TEXT NOT NULL,
